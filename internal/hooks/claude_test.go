@@ -1,0 +1,114 @@
+package hooks
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/gfuener/quack-back/internal/config"
+	"github.com/gfuener/quack-back/internal/query"
+	"github.com/gfuener/quack-back/internal/store"
+)
+
+func run(t *testing.T, cfg *config.Config, p map[string]any) string {
+	t.Helper()
+	b, _ := json.Marshal(p)
+	out, err := Run(cfg, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func events(t *testing.T, cfg *config.Config) []query.Hit {
+	t.Helper()
+	db, err := query.Open(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	hits, err := db.Recent("", []string{"error", "session", "fix"}, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return hits
+}
+
+func TestToolFailureCapture(t *testing.T) {
+	cfg, _ := config.Load(t.TempDir())
+	cwd := t.TempDir()
+	fail := func(cmd, errText string, interrupt bool) {
+		run(t, cfg, map[string]any{"hook_event_name": "PostToolUseFailure", "session_id": "s1", "cwd": cwd,
+			"tool_name": "Bash", "tool_input": map[string]any{"command": cmd}, "error": errText, "is_interrupt": interrupt})
+	}
+	fail("npm test", "Exit code 1\nError: Cannot find module 'express'", false)
+	fail("grep -r foo .", "Exit code 1\n", false)                     // no match: not an error
+	fail("cat a | grep foo", "Exit code 1\nsome short output", false) // grep at end of pipeline
+	fail("sleep 100", "Exit code 130\n^C", false)                     // ctrl-c
+	fail("npm run build", "Exit code 1\nError: boom", true)           // interrupted
+	run(t, cfg, map[string]any{"hook_event_name": "PostToolUseFailure", "tool_name": "Edit", "error": "old_string not found"})
+
+	evs := events(t, cfg)
+	if len(evs) != 1 {
+		t.Fatalf("want 1 captured error, got %d: %+v", len(evs), evs)
+	}
+	e := evs[0]
+	if e.Command != "npm test" || e.Summary != "Error: Cannot find module 'express'" || e.ErrorSig == "" || e.Agent != "claude-code" {
+		t.Fatalf("bad event: %+v", e)
+	}
+	if !strings.Contains(strings.Join(e.Tags, ","), "exit:1") {
+		t.Fatalf("missing exit tag: %v", e.Tags)
+	}
+}
+
+func TestSessionSummaryAndInjection(t *testing.T) {
+	cfg, _ := config.Load(t.TempDir())
+	cwd := t.TempDir()
+	tr := filepath.Join(t.TempDir(), "t.jsonl")
+	lines := []string{
+		`{"type":"user","message":{"role":"user","content":"<command-name>/clear</command-name>"}}`,
+		`{"type":"user","message":{"role":"user","content":"Make the CSV exporter handle unicode"}}`,
+		`{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","name":"Edit","input":{"file_path":"` + cwd + `/export/csv.go"}}]}}`,
+		`{"type":"user","message":{"role":"user","content":[{"type":"tool_result","is_error":true,"content":"x"}]}}`,
+	}
+	_ = os.WriteFile(tr, []byte(strings.Join(lines, "\n")+"\n"), 0o600)
+	stop := map[string]any{"hook_event_name": "Stop", "session_id": "abc", "cwd": cwd, "transcript_path": tr,
+		"last_assistant_message": "CSV export now writes UTF-8 with BOM."}
+	run(t, cfg, stop)
+	run(t, cfg, stop) // every turn rewrites the same summary
+	stop["stop_hook_active"] = true
+	run(t, cfg, stop) // ignored
+
+	evs := events(t, cfg)
+	if len(evs) != 1 || evs[0].ID != "sess-abc" {
+		t.Fatalf("want one session summary, got %+v", evs)
+	}
+	s := evs[0]
+	if s.Summary != "Make the CSV exporter handle unicode" || len(s.Files) != 1 || s.Files[0] != "export/csv.go" ||
+		!strings.Contains(s.Details, "1 tool errors") || !strings.Contains(s.Details, "UTF-8 with BOM") {
+		t.Fatalf("bad session summary: %+v", s)
+	}
+
+	// Injection: a strong match yields additionalContext, a weak one yields nothing.
+	if _, err := store.Append(cfg, store.Input{Kind: "fix", Cwd: cwd, Outcome: "worked",
+		Summary: "CSV exporter unicode bug: open the file with encoding utf-8-sig so Excel reads it"}); err != nil {
+		t.Fatal(err)
+	}
+	out := run(t, cfg, map[string]any{"hook_event_name": "UserPromptSubmit", "cwd": cwd,
+		"prompt": "the csv exporter mangles unicode characters again when opened in excel"})
+	var o hookOutput
+	if err := json.Unmarshal([]byte(out), &o); err != nil || !strings.Contains(o.HookSpecificOutput.AdditionalContext, "utf-8-sig") {
+		t.Fatalf("expected injected context, got %q (%v)", out, err)
+	}
+	if out := run(t, cfg, map[string]any{"hook_event_name": "UserPromptSubmit", "cwd": cwd,
+		"prompt": "write a haiku about kubernetes autoscaling please"}); out != "" {
+		t.Fatalf("unrelated prompt should inject nothing, got %q", out)
+	}
+	cfg.Inject.Enabled = false
+	if out := run(t, cfg, map[string]any{"hook_event_name": "UserPromptSubmit", "cwd": cwd,
+		"prompt": "the csv exporter mangles unicode characters again"}); out != "" {
+		t.Fatal("injection should respect inject.enabled = false")
+	}
+}

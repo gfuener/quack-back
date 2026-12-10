@@ -1,0 +1,192 @@
+# 🦆 quackback
+
+**Your coding agents' work, kept across sessions, days, repos and agents.**
+
+quackback copies everything from your Claude Code, OpenCode and Codex sessions into one local store: prompts, responses, tool calls, and their output. Any agent can then search it and read it back.
+
+- Start a fresh session and pick up where you left off yesterday, even if yesterday was a different agent.
+- Ask "how did I do X in that other repo last month?" and get the actual transcript, not a guess.
+- Working in two terminals? Pull the live context of one into the other.
+
+The agent reads the raw context and works out what matters for the current task itself. quackback does not try to decide in advance what is worth keeping.
+
+```
+you (in OpenCode):  /pull-session the rate limiter work
+agent:  → sessions()                        finds a Claude Code session, active 2 min ago
+        → session_context(tail=true)        reads its latest turns
+        "In the other session you replaced the token bucket with a sliding window
+         (gw/limit.go), tests pass, and the README still needs updating. Continuing..."
+```
+
+quackback is a single binary with no server and no API keys. Data stays on your machine, stored as plain JSONL and Parquet files and queried with [DuckDB](https://duckdb.org).
+
+## Why
+
+Every agent already persists sessions in some form, but only narrowly:
+
+| | Native persistence | Limits |
+|---|---|---|
+| Claude Code | `--continue` / `--resume` | one transcript at a time, same directory only, deleted after 30 days by default (`cleanupPeriodDays`) |
+| OpenCode | `/sessions` | one project's sessions, OpenCode only |
+| Codex | `codex resume` | one session at a time, Codex only |
+
+None of them let you search across sessions, repos or agents, or let one agent use another's context. quackback fills that gap. It complements native resume and does not replace it.
+
+## How it works
+
+```
+ Claude Code ── hooks: every prompt, turn, tool call ─┐
+ OpenCode ───── plugin: after every response ─────────┼─► transcripts/  everything, redacted (JSONL)
+ Codex ──────── import (experimental) ────────────────┘   memories/     sessions, turns, commits, patterns,
+                                                                         decisions, fixes, errors (JSONL)
+ Any agent ◄── MCP tools: recall · search_transcripts · sessions · session_context · record · ...
+           ◄── slash commands: /recall  /where-was-i  /pull-session
+           ◄── Claude Code: relevant past work added to prompts automatically
+```
+
+- **Two layers.** *Transcripts* are the complete record. *Memories* are a small index over them: one row per session, per turn (prompt, final response, files, commands), per commit, plus anything an agent records deliberately, such as patterns, decisions, fixes, and dead ends. Recall searches the index, `search_transcripts` does full-text search over everything, and `session_context` returns the complete original context, paged.
+- **Frequent writes.** Claude Code syncs on every prompt, at the end of every turn, and every ~10 s during long turns. OpenCode syncs after every response. Each sync copies only new data.
+- **Sync on read.** Before any quackback tool answers, it pulls in recently active sessions from all agents. A session running in another terminal is visible up to its latest written turn.
+- **No single-writer problem.** Every session appends to its own file, so any number of agents can write at once. DuckDB is only the query engine: each query reads the files directly, so new data is searchable immediately with nothing to load or schedule.
+- **Housekeeping.** At most once a day by default, raw files older than 30 days are compacted into monthly Parquet files, and data past retention is pruned. This runs in the background, triggered by Claude Code's session end or an MCP server start, so no cron job is needed.
+
+## Install
+
+```sh
+# macOS / Linux
+curl -fsSL https://raw.githubusercontent.com/gfuener/quack-back/main/install.sh | sh
+
+# or from source (Go 1.25+ and a C compiler; DuckDB is linked via cgo)
+go install github.com/gfuener/quack-back/cmd/quackback@latest
+```
+
+Then:
+
+```sh
+quackback init
+```
+
+`init` detects which agents you have, shows what it will change, and then:
+
+| | Claude Code | OpenCode | Codex |
+|---|---|---|---|
+| MCP server | `claude mcp add --scope user` | `~/.config/opencode/opencode.json` | `~/.codex/config.toml` |
+| Live capture | hooks in `~/.claude/settings.json` | plugin `~/.config/opencode/plugins/quackback.js` | on import / MCP start |
+| Slash commands | `~/.claude/commands/` | `~/.config/opencode/commands/` | `~/.codex/prompts/` |
+| Instructions | MCP server instructions | `~/.config/opencode/AGENTS.md` | `~/.codex/AGENTS.md` |
+| History import | last 30 days | last 30 days | last 30 days |
+
+Every config file is backed up before it is changed. To change one agent at a time, use `quackback setup <claude|opencode|codex>`, which prints the changes, and add `--write` to apply them.
+
+## Using it
+
+**In your agent** (slash commands):
+
+| Command | What it does |
+|---|---|
+| `/recall <topic>` | Finds related past work across all sessions, repos and agents, reads the relevant transcripts, and briefs you. |
+| `/where-was-i` | Shows the latest sessions in this repo from any agent: what was done, what is in progress, and next steps. |
+| `/pull-session [which]` | Brings the context of another session, including a live one in another terminal, into this one. |
+
+**MCP tools** (agents call these on their own, too):
+
+| Tool | Use |
+|---|---|
+| `recall(query, this_repo?, days?, kinds?)` | Search the memory index for sessions, turns, commits, patterns, decisions, fixes, and errors. |
+| `search_transcripts(query, this_repo?, agent?, days?)` | Full-text search over every prompt, response, tool call, and output. |
+| `sessions(this_repo?, hours?)` | List active and recent sessions across agents and terminals. |
+| `session_context(ref, tail?, offset?, max_chars?)` | Read the full transcript of a session or one turn, paged. `tail` starts from the latest context. |
+| `recent(this_repo?, kinds?)` | Show the latest memories. |
+| `record(kind, summary, ...)` | Save a `pattern`, `decision`, `fix`, `dead_end`, `task`, `note`, or a `session` summary (for agents without automatic capture). |
+| `mark_outcome(id, outcome)` | Mark a memory `worked`, `partial`, or `reverted`. Reverted memories rank lower. |
+| `insights(this_repo?, days?)` | Summarize where you worked, recurring themes, hot files, recurring errors, and failing commands. |
+
+**Claude Code automatic context:** on each prompt, strongly matching past work from *other* sessions is added as context. On startup, Claude sees where you left off in the repo. Both can be turned off in config.
+
+**CLI:**
+
+```sh
+quackback sessions                          # what's active / recent, all agents
+quackback session 0713c67b --tail           # read a session's latest context
+quackback recall "apify actor migration"
+quackback search "token bucket" --days 30
+quackback insights --this-repo
+quackback sql "SELECT agent, count(DISTINCT session_id) FROM transcripts GROUP BY 1"
+```
+
+## Data and retention
+
+```
+~/.quackback/
+├── config.toml
+├── transcripts/YYYY-MM-DD/<agent>-<session>.jsonl   # everything, redacted
+├── events/YYYY-MM-DD/<session>.jsonl                # memory index
+├── archive/{transcripts,events}-YYYY-MM.parquet     # compacted
+└── state/                                           # per-session sync cursors
+```
+
+Defaults: compaction after 30 days, transcripts kept **180 days**, and memories kept **365 days**. Everything is configurable in `config.toml`. Measured on real use, 198 MB of native Claude Code transcripts became **8.4 MB** in quackback. Most of the native size is API request blobs and file snapshots, not conversation.
+
+## Privacy
+
+quackback stores **full transcripts**, including your prompts, the agent's responses, commands, and tool output such as file contents the agent read. Know that before you turn it on.
+
+- **Local only.** quackback makes no network calls. Files are `0600` in a `0700` directory.
+- **Redacted before writing.** It removes API keys (AWS, GitHub, OpenAI/Anthropic, Slack, Google), bearer tokens, JWTs, private keys, URL credentials, and `*_TOKEN=` / `*_PASSWORD=`-style values. Add your own patterns with `redact_patterns`. Redaction is pattern-based, so it **will** miss secrets that match no pattern.
+- **Capped.** Each tool call and its output is truncated to `max_tool_output_chars` (default 8,000).
+- **Read-only sources.** quackback reads OpenCode's database read-only and only its session, message, and part tables. It never touches the credential tables in the same file.
+- **Turning it down or off.** Set `capture.transcripts = false` to keep only the memory index. To delete data, remove a day directory or `rm -rf ~/.quackback`.
+
+## Limitations
+
+Honest notes on where it falls short today:
+
+- **One machine.** There is no sync between computers. Putting `QUACKBACK_HOME` in a synced folder may work but is untested.
+- **Capture depends on each agent's storage format.** These formats are undocumented and change. Claude Code and OpenCode readers are tested against current versions. **Codex support is experimental**: it follows the rollout file format but has seen little real data.
+- **Capture timing differs.** Claude Code is captured live, OpenCode after each response (plugin), and Codex only when imported (on MCP server start, on daily upkeep, or with `quackback import codex`).
+- **Agents decide when to use it.** MCP tools and slash commands are available, but an agent may not call `recall` unprompted. Claude Code's automatic context helps. Elsewhere, use the slash commands.
+- **Search is lexical**, by keywords and error signatures, with no embeddings. "Auth" won't match "login" unless both words appear. Semantic search is on the roadmap.
+- **Old memories can mislead.** Results show their age and outcome, and the agent is told to verify them, but stale context is a real risk.
+- **Sub-agent sessions are skipped** for now (Claude Code sidechains, OpenCode child sessions).
+- **Scale.** Queries scan files directly. That is instant at personal scale (tested with ~8k transcript records at ~80 ms per hook) but will slow down with very large histories. A compacted DuckDB snapshot is the planned fix.
+
+## Configuration
+
+`~/.quackback/config.toml` is created on first run with comments. The main settings:
+
+```toml
+raw_days = 30               # compact raw JSONL into Parquet after this
+archive_days = 365          # keep memories this long
+transcript_days = 180       # keep transcripts this long
+compact_every_hours = 24    # housekeeping frequency (never affects freshness)
+
+[capture]
+transcripts = true          # full transcripts; false = memory index only
+max_tool_output_chars = 8000
+commits = true              # every git commit an agent makes becomes a task memory
+bash_errors = true          # failed commands, with normalized error signatures
+sessions = true
+
+[inject]                    # Claude Code automatic context
+enabled = true
+min_score = 2.0
+session_start = true
+```
+
+## Roadmap
+
+- [ ] Optional semantic search (DuckDB `vss`)
+- [ ] Compacted read-only DuckDB snapshot for large histories
+- [ ] Sub-agent transcripts
+- [ ] Codex `notify` hook for live capture
+- [ ] Sync across machines
+- [ ] Windows builds
+- [ ] Suggest promoting recurring patterns into `CLAUDE.md` / `AGENTS.md`
+
+## Contributing
+
+Issues and PRs are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Agent storage formats change often, so reports such as "OpenCode X.Y broke import" are especially useful.
+
+## License
+
+[MIT](LICENSE)
