@@ -53,7 +53,7 @@ sessions = true      # record a one-line summary per session (Stop / SessionEnd 
 # On every prompt (Claude Code UserPromptSubmit hook), look for strongly
 # matching past sessions / work / patterns / decisions and add them as context.
 enabled = true
-min_score = 2.0
+min_score = 2.1
 limit = 3
 # On session startup (SessionStart hook), show where you left off in this repo:
 # latest sessions, recent work / patterns / decisions, recurring unfixed errors.
@@ -130,7 +130,7 @@ func Defaults(home string) *Config {
 		RecallLimit:     5,
 		MaxDetailsChars: 4000,
 		Capture:         Capture{Transcripts: true, MaxToolOutputChars: 8000, Commits: true, BashErrors: true, Sessions: true},
-		Inject:          Inject{Enabled: true, MinScore: 2.0, Limit: 3, SessionStart: true},
+		Inject:          Inject{Enabled: true, MinScore: 2.1, Limit: 3, SessionStart: true},
 	}
 }
 

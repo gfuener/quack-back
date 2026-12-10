@@ -169,7 +169,7 @@ sessions = true
 
 [inject]                    # Claude Code automatic context
 enabled = true
-min_score = 2.0
+min_score = 2.1
 session_start = true
 ```
 

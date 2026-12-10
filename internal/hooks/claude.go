@@ -255,7 +255,7 @@ func onPrompt(cfg *config.Config, p *Payload) (string, error) {
 	}
 	ctx := "quackback: past work that may be relevant to this prompt, from earlier sessions (any agent). " +
 		"It may be stale; verify before relying on it. To read the full original context of one, call the " +
-		"quackback session_context tool with its id; recall / search_transcripts find more.\n\n" + format.Hits(strong, 400)
+		"quackback session_context tool with its id; recall / search_transcripts find more.\n\n" + format.Hits(strong, 200)
 	return contextJSON("UserPromptSubmit", ctx), nil
 }
 

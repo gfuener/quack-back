@@ -12,6 +12,19 @@ import (
 	"github.com/gfuener/quack-back/internal/store"
 )
 
+// isolated returns a config whose data dir and agent sources are all empty temp dirs,
+// so tests never read the developer's real Claude Code / OpenCode / Codex sessions.
+func isolated(t *testing.T) *config.Config {
+	t.Helper()
+	cfg, err := config.Load(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := t.TempDir()
+	cfg.Sources = config.Sources{ClaudeProjectsDir: src + "/claude", OpenCodeDBPath: src + "/opencode.db", CodexSessionsDir: src + "/codex"}
+	return cfg
+}
+
 func run(t *testing.T, cfg *config.Config, p map[string]any) string {
 	t.Helper()
 	b, _ := json.Marshal(p)
@@ -37,7 +50,7 @@ func events(t *testing.T, cfg *config.Config) []query.Hit {
 }
 
 func TestToolFailureCapture(t *testing.T) {
-	cfg, _ := config.Load(t.TempDir())
+	cfg := isolated(t)
 	cwd := t.TempDir()
 	fail := func(cmd, errText string, interrupt bool) {
 		run(t, cfg, map[string]any{"hook_event_name": "PostToolUseFailure", "session_id": "s1", "cwd": cwd,
@@ -64,7 +77,7 @@ func TestToolFailureCapture(t *testing.T) {
 }
 
 func TestSessionSummaryAndInjection(t *testing.T) {
-	cfg, _ := config.Load(t.TempDir())
+	cfg := isolated(t)
 	cwd := t.TempDir()
 	tr := filepath.Join(t.TempDir(), "t.jsonl")
 	lines := []string{

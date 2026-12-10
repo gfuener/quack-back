@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -253,11 +254,6 @@ func (db *DB) Recall(q string, o RecallOpts) ([]Hit, error) {
 	if o.Now.IsZero() {
 		o.Now = time.Now()
 	}
-	denom := min(len(terms), 5)
-	if denom == 0 {
-		denom = 1
-	}
-
 	var filters []string
 	var fargs []any
 	if o.Repo != "" {
@@ -281,28 +277,75 @@ func (db *DB) Recall(q string, o RecallOpts) ([]Hit, error) {
 		where = strings.Join(filters, " AND ")
 	}
 
-	hits := "0"
+	hay := `lower(concat_ws(' ', summary, details, command, array_to_string(tags, ' '), array_to_string(files, ' ')))`
+	// Match at the start of a word: "test" matches "tests" but "found" doesn't match "notfound".
+	patterns := make([]any, len(terms))
+	for i, t := range terms {
+		patterns[i] = `(^|[^a-z0-9])` + regexp.QuoteMeta(t)
+	}
+
+	// IDF: a term found in most memories ("readme", "github") says little; a rare
+	// one ("apify", "sliding") says a lot. Weights come from the same filtered set.
+	weights := make([]float64, len(terms))
+	if len(terms) > 0 {
+		dfs := make([]string, len(terms))
+		for i := range terms {
+			dfs[i] = "count(*) FILTER (WHERE regexp_matches(hay, ?))"
+		}
+		row := db.QueryRow(fmt.Sprintf("SELECT count(*), %s FROM (SELECT %s AS hay FROM events WHERE %s)",
+			strings.Join(dfs, ", "), hay, where), append(slices.Clone(patterns), fargs...)...)
+		counts := make([]int64, len(terms)+1)
+		dest := make([]any, len(counts))
+		for i := range counts {
+			dest[i] = &counts[i]
+		}
+		if err := row.Scan(dest...); err != nil {
+			return nil, err
+		}
+		n := float64(counts[0])
+		for i := range terms {
+			if n < 30 { // too few memories for document frequencies to mean anything
+				weights[i] = 1
+				continue
+			}
+			// Terms found nowhere get the highest weight: they still count against
+			// the query's coverage, so matching only its generic words scores low.
+			weights[i] = math.Max(math.Log((n+1)/(float64(counts[i+1])+0.5)), 0.05)
+		}
+	}
+	// Relevance is normalized by the query's strongest terms (up to 5), so long
+	// prompts aren't penalized and a match on one generic word scores low.
+	sorted := slices.Clone(weights)
+	slices.Sort(sorted)
+	slices.Reverse(sorted)
+	denom := 0.0
+	for i := 0; i < len(sorted) && i < 5; i++ {
+		denom += sorted[i]
+	}
+	if denom == 0 {
+		denom = 1
+	}
+	hits, matched := "0", "0"
 	var targs []any
 	if len(terms) > 0 {
-		parts := make([]string, len(terms))
-		for i, t := range terms {
-			// Match at the start of a word: "test" matches "tests" but "found" doesn't match "notfound".
-			parts[i] = "(CASE WHEN regexp_matches(hay, ?) THEN 1 ELSE 0 END)"
-			targs = append(targs, `(^|[^a-z0-9])`+regexp.QuoteMeta(t))
+		wparts := make([]string, len(terms))
+		cparts := make([]string, len(terms))
+		for i := range terms {
+			wparts[i] = fmt.Sprintf("(CASE WHEN regexp_matches(hay, ?) THEN %.4f ELSE 0 END)", weights[i])
+			cparts[i] = "(CASE WHEN regexp_matches(hay, ?) THEN 1 ELSE 0 END)"
 		}
-		hits = strings.Join(parts, " + ")
+		hits, matched = strings.Join(wparts, " + "), strings.Join(cparts, " + ")
+		targs = append(slices.Clone(patterns), patterns...)
 	}
 
 	sqlText := fmt.Sprintf(`
 WITH base AS (
-  SELECT *, lower(concat_ws(' ', summary, details, command,
-               array_to_string(tags, ' '), array_to_string(files, ' '))) AS hay
-  FROM events WHERE %s
+  SELECT *, %s AS hay FROM events WHERE %s
 ), scored AS (
-  SELECT *, (%s) AS hits FROM base
+  SELECT *, (%s) AS hits, (%s) AS matched FROM base
 )
 SELECT %s,
-  ( least(hits, %d)::DOUBLE / %d * 2.0
+  ( least(hits / %.4f, 1.0) * 2.0
     + CASE WHEN ? <> '' AND error_sig = ? THEN 3 ELSE 0 END
     + CASE WHEN ? <> '' AND repo = ? THEN 0.5 ELSE 0 END
     + CASE outcome WHEN 'worked' THEN 0.5 WHEN 'reverted' THEN -1.0 ELSE 0 END
@@ -311,9 +354,9 @@ SELECT %s,
     + 0.5 * exp(-greatest(date_diff('second', t, ?::TIMESTAMP), 0) / 86400.0 / 30.0)
   ) AS score
 FROM scored
-WHERE hits > 0 OR (? <> '' AND error_sig = ?)
+WHERE matched > 0 OR (? <> '' AND error_sig = ?)
 ORDER BY score DESC, t DESC
-LIMIT ?`, where, hits, hitCols, denom, denom)
+LIMIT ?`, hay, where, hits, matched, hitCols, denom)
 
 	args := append(append(fargs, targs...),
 		qsig, qsig, o.CurrentRepo, o.CurrentRepo, o.Now.UTC().Format("2006-01-02 15:04:05"),
