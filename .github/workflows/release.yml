@@ -14,10 +14,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest,    goos: linux,  goarch: amd64 }
-          - { os: ubuntu-24.04-arm, goos: linux,  goarch: arm64 }
-          - { os: macos-latest,     goos: darwin, goarch: arm64 }
-          - { os: macos-latest,     goos: darwin, goarch: amd64, cc: "clang -arch x86_64" }
+          - { os: ubuntu-latest,    goos: linux,  arches: amd64 }
+          - { os: ubuntu-24.04-arm, goos: linux,  arches: arm64 }
+          # One macOS job builds both: macOS runners are scarce, and Apple Silicon
+          # cross-compiles Intel with clang -arch x86_64.
+          - { os: macos-latest,     goos: darwin, arches: "arm64 amd64" }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -28,17 +29,21 @@ jobs:
         env:
           CGO_ENABLED: "1"
           GOOS: ${{ matrix.goos }}
-          GOARCH: ${{ matrix.goarch }}
-          CC: ${{ matrix.cc || 'cc' }}
+          ARCHES: ${{ matrix.arches }}
         run: |
-          name=quackback_${GITHUB_REF_NAME#v}_${GOOS}_${GOARCH}
-          mkdir -p dist/$name
-          go build -trimpath -ldflags "-s -w -X main.version=${GITHUB_REF_NAME}" -o dist/$name/quackback ./cmd/quackback
-          cp LICENSE README.md dist/$name/
-          tar -C dist -czf dist/$name.tar.gz $name
+          for arch in $ARCHES; do
+            cc=cc
+            if [ "$GOOS/$arch" = darwin/amd64 ]; then cc="clang -arch x86_64"; fi
+            name=quackback_${GITHUB_REF_NAME#v}_${GOOS}_${arch}
+            mkdir -p dist/$name
+            GOARCH=$arch CC="$cc" go build -trimpath -ldflags "-s -w -X main.version=${GITHUB_REF_NAME}" -o dist/$name/quackback ./cmd/quackback
+            file dist/$name/quackback
+            cp LICENSE README.md dist/$name/
+            tar -C dist -czf dist/$name.tar.gz $name
+          done
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.goos }}-${{ matrix.goarch }}
+          name: ${{ matrix.goos }}-${{ matrix.os }}
           path: dist/*.tar.gz
 
   release:
