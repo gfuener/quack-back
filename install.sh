@@ -36,4 +36,4 @@ mkdir -p "$dir"
 install -m 0755 "$tmp/$name/quackback" "$dir/quackback"
 echo "Installed $dir/quackback"
 case ":$PATH:" in *":$dir:"*) ;; *) echo "Note: add $dir to your PATH" ;; esac
-echo "Next: quackback setup claude --write   (or codex / opencode)"
+echo "Next: run  quackback init  to connect your agents"
