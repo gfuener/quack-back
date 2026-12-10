@@ -1,14 +1,16 @@
-# 🦆 quackback
+# 🦆 quack-back
 
 **Your coding agents' work, kept across sessions, days, repos and agents.**
 
-quackback copies everything from your Claude Code, OpenCode and Codex sessions into one local store: prompts, responses, tool calls, and their output. Any agent can then search it and read it back.
+🌐 **[gfuener.github.io/quack-back](https://gfuener.github.io/quack-back/)**
+
+quack-back copies everything from your Claude Code, OpenCode and Codex sessions into one local store: prompts, responses, tool calls, and their output. Any agent can then search it and read it back.
 
 - Start a fresh session and pick up where you left off yesterday, even if yesterday was a different agent.
 - Ask "how did I do X in that other repo last month?" and get the actual transcript, not a guess.
 - Working in two terminals? Pull the live context of one into the other.
 
-The agent reads the raw context and works out what matters for the current task itself. quackback does not try to decide in advance what is worth keeping.
+The agent reads the raw context and works out what matters for the current task itself. quack-back does not try to decide in advance what is worth keeping.
 
 ```
 you (in OpenCode):  /pull-session the rate limiter work
@@ -18,7 +20,18 @@ agent:  → sessions()                        finds a Claude Code session, activ
          (gw/limit.go), tests pass, and the README still needs updating. Continuing..."
 ```
 
-quackback is a single binary with no server and no API keys. Data stays on your machine, stored as plain JSONL and Parquet files and queried with [DuckDB](https://duckdb.org).
+## What you can do with it
+
+- **Pick up where you left off.** Start a fresh session tomorrow and run `/where-was-i`. The agent reads your last sessions in the repo, from any agent, and tells you what was done, what's half-finished, and what's next.
+- **Merge two live sessions.** You're deep in one terminal and realize the context you need is in another. Run `/pull-session` and the current agent reads the other session's latest turns, live, and brings over what matters.
+- **Switch agents mid-task.** Start a feature in Claude Code, run out of budget, and continue in OpenCode on a different model with the full history available.
+- **"How did I do this last time?"** Run `/recall stripe webhooks` to find the session, in any repo, where you solved it, then read the actual transcript instead of a summary.
+- **Stop repeating dead ends.** Failed commands are recorded with normalized error signatures, so the same error in another repo turns up the fix and the approaches that didn't work.
+- **Outlive transcript cleanup.** Claude Code deletes transcripts after 30 days. quack-back keeps a compact copy for 180 days, and its memory index for a year.
+- **See where your time went.** `quackback insights` shows the repos you worked in, recurring themes, files you keep touching, and errors that keep coming back without a fix.
+- **Keep your conventions.** Agents can record `pattern`s ("how we do auth here") and `decision`s, which come back the next time the topic does, even in a brand-new session.
+
+quack-back is a single binary with no server and no API keys. Data stays on your machine, stored as plain JSONL and Parquet files and queried with [DuckDB](https://duckdb.org).
 
 ## Why
 
@@ -30,7 +43,7 @@ Every agent already persists sessions in some form, but only narrowly:
 | OpenCode | `/sessions` | one project's sessions, OpenCode only |
 | Codex | `codex resume` | one session at a time, Codex only |
 
-None of them let you search across sessions, repos or agents, or let one agent use another's context. quackback fills that gap. It complements native resume and does not replace it.
+None of them let you search across sessions, repos or agents, or let one agent use another's context. quack-back fills that gap. It complements native resume and does not replace it.
 
 ## How it works
 
@@ -46,7 +59,7 @@ None of them let you search across sessions, repos or agents, or let one agent u
 
 - **Two layers.** *Transcripts* are the complete record. *Memories* are a small index over them: one row per session, per turn (prompt, final response, files, commands), per commit, plus anything an agent records deliberately, such as patterns, decisions, fixes, and dead ends. Recall searches the index, `search_transcripts` does full-text search over everything, and `session_context` returns the complete original context, paged.
 - **Frequent writes.** Claude Code syncs on every prompt, at the end of every turn, and every ~10 s during long turns. OpenCode syncs after every response. Each sync copies only new data.
-- **Sync on read.** Before any quackback tool answers, it pulls in recently active sessions from all agents. A session running in another terminal is visible up to its latest written turn.
+- **Sync on read.** Before any quack-back tool answers, it pulls in recently active sessions from all agents. A session running in another terminal is visible up to its latest written turn.
 - **No single-writer problem.** Every session appends to its own file, so any number of agents can write at once. DuckDB is only the query engine: each query reads the files directly, so new data is searchable immediately with nothing to load or schedule.
 - **Housekeeping.** At most once a day by default, raw files older than 30 days are compacted into monthly Parquet files, and data past retention is pruned. This runs in the background, triggered by Claude Code's session end or an MCP server start, so no cron job is needed.
 
@@ -107,8 +120,8 @@ Every config file is backed up before it is changed. To change one agent at a ti
 
 ```sh
 quackback sessions                          # what's active / recent, all agents
-quackback session 0713c67b --tail           # read a session's latest context
-quackback recall "apify actor migration"
+quackback session 4f1c2a9e --tail           # read a session's latest context
+quackback recall "stripe webhook retries"
 quackback search "token bucket" --days 30
 quackback insights --this-repo
 quackback sql "SELECT agent, count(DISTINCT session_id) FROM transcripts GROUP BY 1"
@@ -125,16 +138,16 @@ quackback sql "SELECT agent, count(DISTINCT session_id) FROM transcripts GROUP B
 └── state/                                           # per-session sync cursors
 ```
 
-Defaults: compaction after 30 days, transcripts kept **180 days**, and memories kept **365 days**. Everything is configurable in `config.toml`. Measured on real use, 198 MB of native Claude Code transcripts became **8.4 MB** in quackback. Most of the native size is API request blobs and file snapshots, not conversation.
+Defaults: compaction after 30 days, transcripts kept **180 days**, and memories kept **365 days**. Everything is configurable in `config.toml`. Measured on real use, 198 MB of native Claude Code transcripts became **8.4 MB** in quack-back. Most of the native size is API request blobs and file snapshots, not conversation.
 
 ## Privacy
 
-quackback stores **full transcripts**, including your prompts, the agent's responses, commands, and tool output such as file contents the agent read. Know that before you turn it on.
+quack-back stores **full transcripts**, including your prompts, the agent's responses, commands, and tool output such as file contents the agent read. Know that before you turn it on.
 
-- **Local only.** quackback makes no network calls. Files are `0600` in a `0700` directory.
+- **Local only.** quack-back makes no network calls. Files are `0600` in a `0700` directory.
 - **Redacted before writing.** It removes API keys (AWS, GitHub, OpenAI/Anthropic, Slack, Google), bearer tokens, JWTs, private keys, URL credentials, and `*_TOKEN=` / `*_PASSWORD=`-style values. Add your own patterns with `redact_patterns`. Redaction is pattern-based, so it **will** miss secrets that match no pattern.
 - **Capped.** Each tool call and its output is truncated to `max_tool_output_chars` (default 8,000).
-- **Read-only sources.** quackback reads OpenCode's database read-only and only its session, message, and part tables. It never touches the credential tables in the same file.
+- **Read-only sources.** quack-back reads OpenCode's database read-only and only its session, message, and part tables. It never touches the credential tables in the same file.
 - **Turning it down or off.** Set `capture.transcripts = false` to keep only the memory index. To delete data, remove a day directory or `rm -rf ~/.quackback`.
 
 ## Limitations

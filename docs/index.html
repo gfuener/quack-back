@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>quack-back · memory for your coding agents</title>
+<meta name="description" content="quack-back keeps your Claude Code, OpenCode and Codex sessions searchable across sessions, days, repos and agents. Local, single binary, DuckDB.">
+<meta property="og:title" content="quack-back · memory for your coding agents">
+<meta property="og:description" content="Your agents forget. quack-back doesn't. Cross-session, cross-agent memory for Claude Code, OpenCode and Codex.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2016%2016%27%20shape-rendering%3D%27crispEdges%27%3E%3Crect%20x%3D%275%27%20y%3D%271%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%276%27%20y%3D%271%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%277%27%20y%3D%271%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%278%27%20y%3D%271%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%274%27%20y%3D%272%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%275%27%20y%3D%272%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%276%27%20y%3D%272%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%277%27%20y%3D%272%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%278%27%20y%3D%272%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%279%27%20y%3D%272%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%274%27%20y%3D%273%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%275%27%20y%3D%273%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%276%27%20y%3D%273%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2304120a%27/%3E%3Crect%20x%3D%277%27%20y%3D%273%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%278%27%20y%3D%273%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%279%27%20y%3D%273%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%2710%27%20y%3D%273%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%23ffc857%27/%3E%3Crect%20x%3D%2711%27%20y%3D%273%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%23ffc857%27/%3E%3Crect%20x%3D%274%27%20y%3D%274%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%275%27%20y%3D%274%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%276%27%20y%3D%274%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%277%27%20y%3D%274%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%278%27%20y%3D%274%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%279%27%20y%3D%274%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%2710%27%20y%3D%274%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%23ffc857%27/%3E%3Crect%20x%3D%2711%27%20y%3D%274%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%23ffc857%27/%3E%3Crect%20x%3D%2712%27%20y%3D%274%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%23ffc857%27/%3E%3Crect%20x%3D%275%27%20y%3D%275%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%276%27%20y%3D%275%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%277%27%20y%3D%275%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%278%27%20y%3D%275%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%279%27%20y%3D%275%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%276%27%20y%3D%276%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%277%27%20y%3D%276%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%278%27%20y%3D%276%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%271%27%20y%3D%277%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%272%27%20y%3D%277%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%276%27%20y%3D%277%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%277%27%20y%3D%277%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%278%27%20y%3D%277%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%279%27%20y%3D%277%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%271%27%20y%3D%278%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%272%27%20y%3D%278%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%273%27%20y%3D%278%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%274%27%20y%3D%278%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%275%27%20y%3D%278%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%276%27%20y%3D%278%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%277%27%20y%3D%278%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%278%27%20y%3D%278%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%279%27%20y%3D%278%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%2710%27%20y%3D%278%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%2711%27%20y%3D%278%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%271%27%20y%3D%279%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%272%27%20y%3D%279%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%273%27%20y%3D%279%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%274%27%20y%3D%279%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%23b8ffd6%27/%3E%3Crect%20x%3D%275%27%20y%3D%279%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%23b8ffd6%27/%3E%3Crect%20x%3D%276%27%20y%3D%279%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%277%27%20y%3D%279%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%278%27%20y%3D%279%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%279%27%20y%3D%279%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%2710%27%20y%3D%279%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%2711%27%20y%3D%279%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%2712%27%20y%3D%279%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%272%27%20y%3D%2710%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%273%27%20y%3D%2710%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%274%27%20y%3D%2710%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%275%27%20y%3D%2710%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%23b8ffd6%27/%3E%3Crect%20x%3D%276%27%20y%3D%2710%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%23b8ffd6%27/%3E%3Crect%20x%3D%277%27%20y%3D%2710%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%23b8ffd6%27/%3E%3Crect%20x%3D%278%27%20y%3D%2710%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%279%27%20y%3D%2710%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%2710%27%20y%3D%2710%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%2711%27%20y%3D%2710%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%2712%27%20y%3D%2710%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%272%27%20y%3D%2711%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%273%27%20y%3D%2711%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%274%27%20y%3D%2711%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%275%27%20y%3D%2711%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%276%27%20y%3D%2711%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%277%27%20y%3D%2711%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%278%27%20y%3D%2711%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%279%27%20y%3D%2711%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%2710%27%20y%3D%2711%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%2711%27%20y%3D%2711%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%2712%27%20y%3D%2711%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%273%27%20y%3D%2712%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%274%27%20y%3D%2712%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%275%27%20y%3D%2712%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%276%27%20y%3D%2712%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%277%27%20y%3D%2712%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%278%27%20y%3D%2712%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%279%27%20y%3D%2712%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%2710%27%20y%3D%2712%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%2711%27%20y%3D%2712%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%2339ff88%27/%3E%3Crect%20x%3D%274%27%20y%3D%2713%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%231f9a55%27/%3E%3Crect%20x%3D%275%27%20y%3D%2713%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%231f9a55%27/%3E%3Crect%20x%3D%276%27%20y%3D%2713%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%231f9a55%27/%3E%3Crect%20x%3D%277%27%20y%3D%2713%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%231f9a55%27/%3E%3Crect%20x%3D%278%27%20y%3D%2713%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%231f9a55%27/%3E%3Crect%20x%3D%279%27%20y%3D%2713%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%231f9a55%27/%3E%3Crect%20x%3D%2710%27%20y%3D%2713%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%231f9a55%27/%3E%3Crect%20x%3D%270%27%20y%3D%2715%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%231d5c3c%27/%3E%3Crect%20x%3D%271%27%20y%3D%2715%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%231d5c3c%27/%3E%3Crect%20x%3D%274%27%20y%3D%2715%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%231d5c3c%27/%3E%3Crect%20x%3D%275%27%20y%3D%2715%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%231d5c3c%27/%3E%3Crect%20x%3D%276%27%20y%3D%2715%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%231d5c3c%27/%3E%3Crect%20x%3D%277%27%20y%3D%2715%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%231d5c3c%27/%3E%3Crect%20x%3D%2710%27%20y%3D%2715%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%231d5c3c%27/%3E%3Crect%20x%3D%2711%27%20y%3D%2715%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%231d5c3c%27/%3E%3Crect%20x%3D%2712%27%20y%3D%2715%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%231d5c3c%27/%3E%3Crect%20x%3D%2715%27%20y%3D%2715%27%20width%3D%271.02%27%20height%3D%271.02%27%20fill%3D%27%231d5c3c%27/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=JetBrains+Mono:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#040807; --bg2:#07100c; --panel:#0a1611; --panel2:#0d1c15; --line:#173326;
+  --text:#d6f5e3; --muted:#86ab97; --dim:#4f7563;
+  --green:#39ff88; --green2:#1fd673; --glow:rgba(57,255,136,.35);
+  --amber:#ffc857;
+  --duck:#39ff88; --duck-hi:#b8ffd6; --duck-lo:#1f9a55; --beak:#ffc857; --eye:#04120a; --water:#1d5c3c;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --retro:"VT323","JetBrains Mono",monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.65 var(--mono);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+/* CRT ambience */
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;
+  background:repeating-linear-gradient(to bottom,rgba(255,255,255,.025) 0 1px,transparent 1px 3px);mix-blend-mode:overlay}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:49;
+  background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%)}
+.bg-grid{position:absolute;inset:0 0 auto 0;height:900px;z-index:-1;overflow:hidden;
+  background:
+    radial-gradient(900px 500px at 70% 0%,rgba(57,255,136,.13),transparent 70%),
+    radial-gradient(600px 400px at 0% 30%,rgba(31,214,115,.07),transparent 70%)}
+.bg-grid::after{content:"";position:absolute;left:-50%;right:-50%;bottom:-10%;height:520px;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  background-size:56px 56px;transform:perspective(500px) rotateX(62deg);transform-origin:bottom;
+  mask-image:linear-gradient(to top,rgba(0,0,0,.9),transparent 85%);opacity:.55;animation:drive 6s linear infinite}
+@keyframes drive{to{background-position:0 56px,0 0}}
+a{color:var(--green);text-decoration:none}
+a:hover{text-shadow:0 0 12px var(--glow)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+nav{display:flex;align-items:center;justify-content:space-between;padding:22px 0}
+.brand{display:flex;align-items:center;gap:12px;font:28px var(--retro);letter-spacing:1px;color:var(--text)}
+.brand svg{width:34px;height:34px;filter:drop-shadow(0 0 8px var(--glow))}
+nav .links{display:flex;gap:26px;font-size:13px;text-transform:uppercase;letter-spacing:.12em}
+nav .links a{color:var(--muted)} nav .links a:hover{color:var(--green)}
+.hero{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center;padding:64px 0 40px}
+.tag{display:inline-flex;gap:8px;align-items:center;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--green);
+  border:1px solid var(--line);background:rgba(57,255,136,.05);padding:6px 12px;border-radius:999px}
+.tag i{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);animation:blink 1.6s steps(2) infinite}
+@keyframes blink{50%{opacity:.25}}
+h1{font:clamp(54px,8vw,96px)/.92 var(--retro);margin:22px 0 18px;letter-spacing:1px;text-transform:uppercase}
+h1 .g{color:var(--green);text-shadow:0 0 18px var(--glow),0 0 42px rgba(57,255,136,.18)}
+.lede{font-size:17px;color:var(--muted);max-width:560px}
+.lede b{color:var(--text);font-weight:600}
+.install{margin:30px 0 18px;max-width:580px;border:1px solid var(--line);background:var(--panel);border-radius:10px;overflow:hidden}
+.install .row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--line)}
+.install .row:first-child{border-top:0}
+.install code{flex:1;font-size:13.5px;color:var(--text);white-space:nowrap;overflow-x:auto}
+.install code::before{content:"$ ";color:var(--green)}
+.copy{font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--green);background:transparent;border:1px solid var(--line);
+  padding:6px 10px;border-radius:6px;cursor:pointer}
+.copy:hover{border-color:var(--green);box-shadow:0 0 14px var(--glow)}
+.cta{display:flex;gap:14px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:12px 18px;border-radius:8px;font-weight:600;font-size:14px;border:1px solid var(--line);color:var(--text)}
+.btn.primary{background:var(--green);color:#03140a;border-color:var(--green);box-shadow:0 0 24px rgba(57,255,136,.35)}
+.btn.primary:hover{text-shadow:none;box-shadow:0 0 36px rgba(57,255,136,.55)}
+.btn:not(.primary):hover{border-color:var(--green)}
+.duck-stage{position:relative;display:grid;place-items:center;aspect-ratio:1}
+.duck-stage::before{content:"";position:absolute;width:78%;aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(circle,rgba(57,255,136,.22),transparent 65%);filter:blur(6px)}
+.duck-stage .ring{position:absolute;width:86%;aspect-ratio:1;border-radius:50%;border:1px dashed var(--line);animation:spin 40s linear infinite}
+.duck-stage .ring.r2{width:64%;border-style:solid;border-color:rgba(57,255,136,.12);animation-duration:24s;animation-direction:reverse}
+@keyframes spin{to{transform:rotate(360deg)}}
+.duck-stage svg.duck{position:relative;width:62%;filter:drop-shadow(0 0 18px rgba(57,255,136,.45));animation:bob 3.2s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-8px)}}
+.chip{position:absolute;font-size:11px;letter-spacing:.08em;padding:5px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--muted)}
+.chip b{color:var(--green);font-weight:600}
+.c1{top:10%;left:2%}.c2{top:22%;right:0}.c3{bottom:14%;left:6%}
+section{padding:72px 0}
+.kicker{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--green)}
+h2{font:clamp(38px,5vw,56px)/1 var(--retro);text-transform:uppercase;margin:10px 0 14px;letter-spacing:1px}
+.sub{color:var(--muted);max-width:640px}
+/* terminal */
+.term{margin-top:34px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(180deg,var(--panel2),var(--panel));
+  box-shadow:0 0 0 1px rgba(57,255,136,.04),0 30px 80px -30px rgba(57,255,136,.25)}
+.term .bar{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:12px;color:var(--dim)}
+.term .bar span{width:11px;height:11px;border-radius:50%;background:#16301f}
+.term .bar span:nth-child(1){background:#2a5c3c}.term .bar em{margin-left:auto;font-style:normal}
+.term pre{margin:0;padding:22px 22px 26px;min-height:330px;font:13.5px/1.7 var(--mono);color:var(--text);white-space:pre-wrap}
+.t-dim{color:var(--dim)}.t-g{color:var(--green)}.t-a{color:var(--amber)}.t-m{color:var(--muted)}
+.cursor{display:inline-block;width:8px;height:16px;background:var(--green);vertical-align:-3px;animation:blink 1s steps(2) infinite;box-shadow:0 0 8px var(--green)}
+/* cards */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:36px}
+.card{position:relative;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:22px 22px 20px;overflow:hidden;transition:.2s}
+.card:hover{border-color:rgba(57,255,136,.45);transform:translateY(-2px);box-shadow:0 18px 50px -25px rgba(57,255,136,.35)}
+.card::after{content:"";position:absolute;inset:0;background:linear-gradient(120deg,transparent 60%,rgba(57,255,136,.06));pointer-events:none}
+.card .ico{font:30px var(--retro);color:var(--green);text-shadow:0 0 12px var(--glow)}
+.card h3{margin:8px 0 6px;font-size:15.5px}
+.card p{margin:0;color:var(--muted);font-size:13.5px}
+.card code{color:var(--green);font-size:12.5px}
+/* flow */
+.flow{display:grid;grid-template-columns:1fr auto 1.2fr auto 1fr;gap:18px;align-items:center;margin-top:38px}
+.box{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:18px}
+.box h4{margin:0 0 10px;font:24px var(--retro);letter-spacing:1px;text-transform:uppercase;color:var(--green)}
+.box ul{list-style:none;margin:0;padding:0;font-size:13px;color:var(--muted)}
+.box li{padding:5px 0;border-top:1px dashed var(--line)}.box li:first-child{border-top:0}
+.box li b{color:var(--text);font-weight:600}
+.arrow{font:34px var(--retro);color:var(--green);text-shadow:0 0 10px var(--glow);animation:pulse 1.8s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+.store{border-color:rgba(57,255,136,.4);box-shadow:inset 0 0 40px rgba(57,255,136,.06)}
+/* agents table */
+table{width:100%;border-collapse:collapse;margin-top:30px;font-size:13.5px}
+th,td{text-align:left;padding:14px 12px;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--dim);font-size:11px;letter-spacing:.14em;text-transform:uppercase}
+td b{color:var(--text)} td{color:var(--muted)}
+.pill{font-size:11px;padding:3px 8px;border-radius:999px;border:1px solid var(--line);color:var(--green);white-space:nowrap}
+.pill.exp{color:var(--amber);border-color:rgba(255,200,87,.35)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:34px}
+.note{border:1px solid var(--line);border-radius:12px;padding:22px;background:var(--panel)}
+.note h3{margin:0 0 10px;font:26px var(--retro);text-transform:uppercase;letter-spacing:1px}
+.note ul{margin:0;padding-left:18px;color:var(--muted);font-size:13.5px}
+.note li{margin:6px 0}
+.note.warn h3{color:var(--amber)} .note.ok h3{color:var(--green)}
+footer{padding:46px 0 60px;border-top:1px solid var(--line);color:var(--dim);font-size:13px;display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+@media (max-width:900px){
+  .hero{grid-template-columns:1fr;padding-top:30px}.duck-stage{max-width:380px;margin:0 auto;order:-1}
+  .grid{grid-template-columns:1fr 1fr}.flow{grid-template-columns:1fr}.arrow{transform:rotate(90deg);justify-self:center}
+  .two{grid-template-columns:1fr} nav .links{display:none}
+}
+@media (max-width:600px){.grid{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="#"><svg viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="5" y="1" width="1.02" height="1.02" fill="var(--duck)"/><rect x="6" y="1" width="1.02" height="1.02" fill="var(--duck)"/><rect x="7" y="1" width="1.02" height="1.02" fill="var(--duck)"/><rect x="8" y="1" width="1.02" height="1.02" fill="var(--duck)"/><rect x="4" y="2" width="1.02" height="1.02" fill="var(--duck)"/><rect x="5" y="2" width="1.02" height="1.02" fill="var(--duck)"/><rect x="6" y="2" width="1.02" height="1.02" fill="var(--duck)"/><rect x="7" y="2" width="1.02" height="1.02" fill="var(--duck)"/><rect x="8" y="2" width="1.02" height="1.02" fill="var(--duck)"/><rect x="9" y="2" width="1.02" height="1.02" fill="var(--duck)"/><rect x="4" y="3" width="1.02" height="1.02" fill="var(--duck)"/><rect x="5" y="3" width="1.02" height="1.02" fill="var(--duck)"/><rect x="6" y="3" width="1.02" height="1.02" fill="var(--eye)"/><rect x="7" y="3" width="1.02" height="1.02" fill="var(--duck)"/><rect x="8" y="3" width="1.02" height="1.02" fill="var(--duck)"/><rect x="9" y="3" width="1.02" height="1.02" fill="var(--duck)"/><rect x="10" y="3" width="1.02" height="1.02" fill="var(--beak)"/><rect x="11" y="3" width="1.02" height="1.02" fill="var(--beak)"/><rect x="4" y="4" width="1.02" height="1.02" fill="var(--duck)"/><rect x="5" y="4" width="1.02" height="1.02" fill="var(--duck)"/><rect x="6" y="4" width="1.02" height="1.02" fill="var(--duck)"/><rect x="7" y="4" width="1.02" height="1.02" fill="var(--duck)"/><rect x="8" y="4" width="1.02" height="1.02" fill="var(--duck)"/><rect x="9" y="4" width="1.02" height="1.02" fill="var(--duck)"/><rect x="10" y="4" width="1.02" height="1.02" fill="var(--beak)"/><rect x="11" y="4" width="1.02" height="1.02" fill="var(--beak)"/><rect x="12" y="4" width="1.02" height="1.02" fill="var(--beak)"/><rect x="5" y="5" width="1.02" height="1.02" fill="var(--duck)"/><rect x="6" y="5" width="1.02" height="1.02" fill="var(--duck)"/><rect x="7" y="5" width="1.02" height="1.02" fill="var(--duck)"/><rect x="8" y="5" width="1.02" height="1.02" fill="var(--duck)"/><rect x="9" y="5" width="1.02" height="1.02" fill="var(--duck)"/><rect x="6" y="6" width="1.02" height="1.02" fill="var(--duck)"/><rect x="7" y="6" width="1.02" height="1.02" fill="var(--duck)"/><rect x="8" y="6" width="1.02" height="1.02" fill="var(--duck)"/><rect x="1" y="7" width="1.02" height="1.02" fill="var(--duck)"/><rect x="2" y="7" width="1.02" height="1.02" fill="var(--duck)"/><rect x="6" y="7" width="1.02" height="1.02" fill="var(--duck)"/><rect x="7" y="7" width="1.02" height="1.02" fill="var(--duck)"/><rect x="8" y="7" width="1.02" height="1.02" fill="var(--duck)"/><rect x="9" y="7" width="1.02" height="1.02" fill="var(--duck)"/><rect x="1" y="8" width="1.02" height="1.02" fill="var(--duck)"/><rect x="2" y="8" width="1.02" height="1.02" fill="var(--duck)"/><rect x="3" y="8" width="1.02" height="1.02" fill="var(--duck)"/><rect x="4" y="8" width="1.02" height="1.02" fill="var(--duck)"/><rect x="5" y="8" width="1.02" height="1.02" fill="var(--duck)"/><rect x="6" y="8" width="1.02" height="1.02" fill="var(--duck)"/><rect x="7" y="8" width="1.02" height="1.02" fill="var(--duck)"/><rect x="8" y="8" width="1.02" height="1.02" fill="var(--duck)"/><rect x="9" y="8" width="1.02" height="1.02" fill="var(--duck)"/><rect x="10" y="8" width="1.02" height="1.02" fill="var(--duck)"/><rect x="11" y="8" width="1.02" height="1.02" fill="var(--duck)"/><rect x="1" y="9" width="1.02" height="1.02" fill="var(--duck)"/><rect x="2" y="9" width="1.02" height="1.02" fill="var(--duck)"/><rect x="3" y="9" width="1.02" height="1.02" fill="var(--duck)"/><rect x="4" y="9" width="1.02" height="1.02" fill="var(--duck-hi)"/><rect x="5" y="9" width="1.02" height="1.02" fill="var(--duck-hi)"/><rect x="6" y="9" width="1.02" height="1.02" fill="var(--duck)"/><rect x="7" y="9" width="1.02" height="1.02" fill="var(--duck)"/><rect x="8" y="9" width="1.02" height="1.02" fill="var(--duck)"/><rect x="9" y="9" width="1.02" height="1.02" fill="var(--duck)"/><rect x="10" y="9" width="1.02" height="1.02" fill="var(--duck)"/><rect x="11" y="9" width="1.02" height="1.02" fill="var(--duck)"/><rect x="12" y="9" width="1.02" height="1.02" fill="var(--duck)"/><rect x="2" y="10" width="1.02" height="1.02" fill="var(--duck)"/><rect x="3" y="10" width="1.02" height="1.02" fill="var(--duck)"/><rect x="4" y="10" width="1.02" height="1.02" fill="var(--duck)"/><rect x="5" y="10" width="1.02" height="1.02" fill="var(--duck-hi)"/><rect x="6" y="10" width="1.02" height="1.02" fill="var(--duck-hi)"/><rect x="7" y="10" width="1.02" height="1.02" fill="var(--duck-hi)"/><rect x="8" y="10" width="1.02" height="1.02" fill="var(--duck)"/><rect x="9" y="10" width="1.02" height="1.02" fill="var(--duck)"/><rect x="10" y="10" width="1.02" height="1.02" fill="var(--duck)"/><rect x="11" y="10" width="1.02" height="1.02" fill="var(--duck)"/><rect x="12" y="10" width="1.02" height="1.02" fill="var(--duck)"/><rect x="2" y="11" width="1.02" height="1.02" fill="var(--duck)"/><rect x="3" y="11" width="1.02" height="1.02" fill="var(--duck)"/><rect x="4" y="11" width="1.02" height="1.02" fill="var(--duck)"/><rect x="5" y="11" width="1.02" height="1.02" fill="var(--duck)"/><rect x="6" y="11" width="1.02" height="1.02" fill="var(--duck)"/><rect x="7" y="11" width="1.02" height="1.02" fill="var(--duck)"/><rect x="8" y="11" width="1.02" height="1.02" fill="var(--duck)"/><rect x="9" y="11" width="1.02" height="1.02" fill="var(--duck)"/><rect x="10" y="11" width="1.02" height="1.02" fill="var(--duck)"/><rect x="11" y="11" width="1.02" height="1.02" fill="var(--duck)"/><rect x="12" y="11" width="1.02" height="1.02" fill="var(--duck)"/><rect x="3" y="12" width="1.02" height="1.02" fill="var(--duck)"/><rect x="4" y="12" width="1.02" height="1.02" fill="var(--duck)"/><rect x="5" y="12" width="1.02" height="1.02" fill="var(--duck)"/><rect x="6" y="12" width="1.02" height="1.02" fill="var(--duck)"/><rect x="7" y="12" width="1.02" height="1.02" fill="var(--duck)"/><rect x="8" y="12" width="1.02" height="1.02" fill="var(--duck)"/><rect x="9" y="12" width="1.02" height="1.02" fill="var(--duck)"/><rect x="10" y="12" width="1.02" height="1.02" fill="var(--duck)"/><rect x="11" y="12" width="1.02" height="1.02" fill="var(--duck)"/><rect x="4" y="13" width="1.02" height="1.02" fill="var(--duck-lo)"/><rect x="5" y="13" width="1.02" height="1.02" fill="var(--duck-lo)"/><rect x="6" y="13" width="1.02" height="1.02" fill="var(--duck-lo)"/><rect x="7" y="13" width="1.02" height="1.02" fill="var(--duck-lo)"/><rect x="8" y="13" width="1.02" height="1.02" fill="var(--duck-lo)"/><rect x="9" y="13" width="1.02" height="1.02" fill="var(--duck-lo)"/><rect x="10" y="13" width="1.02" height="1.02" fill="var(--duck-lo)"/><rect x="0" y="15" width="1.02" height="1.02" fill="var(--water)"/><rect x="1" y="15" width="1.02" height="1.02" fill="var(--water)"/><rect x="4" y="15" width="1.02" height="1.02" fill="var(--water)"/><rect x="5" y="15" width="1.02" height="1.02" fill="var(--water)"/><rect x="6" y="15" width="1.02" height="1.02" fill="var(--water)"/><rect x="7" y="15" width="1.02" height="1.02" fill="var(--water)"/><rect x="10" y="15" width="1.02" height="1.02" fill="var(--water)"/><rect x="11" y="15" width="1.02" height="1.02" fill="var(--water)"/><rect x="12" y="15" width="1.02" height="1.02" fill="var(--water)"/><rect x="15" y="15" width="1.02" height="1.02" fill="var(--water)"/></svg>quack-back</a>
+    <div class="links"><a href="#use-cases">Use cases</a><a href="#how">How it works</a><a href="#agents">Agents</a><a href="https://github.com/gfuener/quack-back">GitHub</a></div>
+  </nav>
+
+  <header class="hero">
+    <div>
+      <span class="tag"><i></i> local memory for coding agents</span>
+      <h1>Your agents forget.<br><span class="g">quack-back</span> doesn't.</h1>
+      <p class="lede">Every prompt, response and tool call from <b>Claude Code</b>, <b>OpenCode</b> and <b>Codex</b>, kept in one local store and searchable from any agent. Pick up yesterday's work, pull context from another terminal, or switch agents mid-task without starting over.</p>
+      <div class="install">
+        <div class="row"><code id="c1">curl -fsSL https://raw.githubusercontent.com/gfuener/quack-back/main/install.sh | sh</code><button class="copy" data-copy="c1">copy</button></div>
+        <div class="row"><code id="c2">quackback init</code><button class="copy" data-copy="c2">copy</button></div>
+      </div>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/gfuener/quack-back">★ View on GitHub</a>
+        <a class="btn" href="#use-cases">See what it does →</a>
+      </div>
+    </div>
+    <div class="duck-stage" aria-hidden="true">
+      <div class="ring"></div><div class="ring r2"></div>
+      <svg class="duck" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="5" y="1" width="1.02" height="1.02" fill="var(--duck)"/><rect x="6" y="1" width="1.02" height="1.02" fill="var(--duck)"/><rect x="7" y="1" width="1.02" height="1.02" fill="var(--duck)"/><rect x="8" y="1" width="1.02" height="1.02" fill="var(--duck)"/><rect x="4" y="2" width="1.02" height="1.02" fill="var(--duck)"/><rect x="5" y="2" width="1.02" height="1.02" fill="var(--duck)"/><rect x="6" y="2" width="1.02" height="1.02" fill="var(--duck)"/><rect x="7" y="2" width="1.02" height="1.02" fill="var(--duck)"/><rect x="8" y="2" width="1.02" height="1.02" fill="var(--duck)"/><rect x="9" y="2" width="1.02" height="1.02" fill="var(--duck)"/><rect x="4" y="3" width="1.02" height="1.02" fill="var(--duck)"/><rect x="5" y="3" width="1.02" height="1.02" fill="var(--duck)"/><rect x="6" y="3" width="1.02" height="1.02" fill="var(--eye)"/><rect x="7" y="3" width="1.02" height="1.02" fill="var(--duck)"/><rect x="8" y="3" width="1.02" height="1.02" fill="var(--duck)"/><rect x="9" y="3" width="1.02" height="1.02" fill="var(--duck)"/><rect x="10" y="3" width="1.02" height="1.02" fill="var(--beak)"/><rect x="11" y="3" width="1.02" height="1.02" fill="var(--beak)"/><rect x="4" y="4" width="1.02" height="1.02" fill="var(--duck)"/><rect x="5" y="4" width="1.02" height="1.02" fill="var(--duck)"/><rect x="6" y="4" width="1.02" height="1.02" fill="var(--duck)"/><rect x="7" y="4" width="1.02" height="1.02" fill="var(--duck)"/><rect x="8" y="4" width="1.02" height="1.02" fill="var(--duck)"/><rect x="9" y="4" width="1.02" height="1.02" fill="var(--duck)"/><rect x="10" y="4" width="1.02" height="1.02" fill="var(--beak)"/><rect x="11" y="4" width="1.02" height="1.02" fill="var(--beak)"/><rect x="12" y="4" width="1.02" height="1.02" fill="var(--beak)"/><rect x="5" y="5" width="1.02" height="1.02" fill="var(--duck)"/><rect x="6" y="5" width="1.02" height="1.02" fill="var(--duck)"/><rect x="7" y="5" width="1.02" height="1.02" fill="var(--duck)"/><rect x="8" y="5" width="1.02" height="1.02" fill="var(--duck)"/><rect x="9" y="5" width="1.02" height="1.02" fill="var(--duck)"/><rect x="6" y="6" width="1.02" height="1.02" fill="var(--duck)"/><rect x="7" y="6" width="1.02" height="1.02" fill="var(--duck)"/><rect x="8" y="6" width="1.02" height="1.02" fill="var(--duck)"/><rect x="1" y="7" width="1.02" height="1.02" fill="var(--duck)"/><rect x="2" y="7" width="1.02" height="1.02" fill="var(--duck)"/><rect x="6" y="7" width="1.02" height="1.02" fill="var(--duck)"/><rect x="7" y="7" width="1.02" height="1.02" fill="var(--duck)"/><rect x="8" y="7" width="1.02" height="1.02" fill="var(--duck)"/><rect x="9" y="7" width="1.02" height="1.02" fill="var(--duck)"/><rect x="1" y="8" width="1.02" height="1.02" fill="var(--duck)"/><rect x="2" y="8" width="1.02" height="1.02" fill="var(--duck)"/><rect x="3" y="8" width="1.02" height="1.02" fill="var(--duck)"/><rect x="4" y="8" width="1.02" height="1.02" fill="var(--duck)"/><rect x="5" y="8" width="1.02" height="1.02" fill="var(--duck)"/><rect x="6" y="8" width="1.02" height="1.02" fill="var(--duck)"/><rect x="7" y="8" width="1.02" height="1.02" fill="var(--duck)"/><rect x="8" y="8" width="1.02" height="1.02" fill="var(--duck)"/><rect x="9" y="8" width="1.02" height="1.02" fill="var(--duck)"/><rect x="10" y="8" width="1.02" height="1.02" fill="var(--duck)"/><rect x="11" y="8" width="1.02" height="1.02" fill="var(--duck)"/><rect x="1" y="9" width="1.02" height="1.02" fill="var(--duck)"/><rect x="2" y="9" width="1.02" height="1.02" fill="var(--duck)"/><rect x="3" y="9" width="1.02" height="1.02" fill="var(--duck)"/><rect x="4" y="9" width="1.02" height="1.02" fill="var(--duck-hi)"/><rect x="5" y="9" width="1.02" height="1.02" fill="var(--duck-hi)"/><rect x="6" y="9" width="1.02" height="1.02" fill="var(--duck)"/><rect x="7" y="9" width="1.02" height="1.02" fill="var(--duck)"/><rect x="8" y="9" width="1.02" height="1.02" fill="var(--duck)"/><rect x="9" y="9" width="1.02" height="1.02" fill="var(--duck)"/><rect x="10" y="9" width="1.02" height="1.02" fill="var(--duck)"/><rect x="11" y="9" width="1.02" height="1.02" fill="var(--duck)"/><rect x="12" y="9" width="1.02" height="1.02" fill="var(--duck)"/><rect x="2" y="10" width="1.02" height="1.02" fill="var(--duck)"/><rect x="3" y="10" width="1.02" height="1.02" fill="var(--duck)"/><rect x="4" y="10" width="1.02" height="1.02" fill="var(--duck)"/><rect x="5" y="10" width="1.02" height="1.02" fill="var(--duck-hi)"/><rect x="6" y="10" width="1.02" height="1.02" fill="var(--duck-hi)"/><rect x="7" y="10" width="1.02" height="1.02" fill="var(--duck-hi)"/><rect x="8" y="10" width="1.02" height="1.02" fill="var(--duck)"/><rect x="9" y="10" width="1.02" height="1.02" fill="var(--duck)"/><rect x="10" y="10" width="1.02" height="1.02" fill="var(--duck)"/><rect x="11" y="10" width="1.02" height="1.02" fill="var(--duck)"/><rect x="12" y="10" width="1.02" height="1.02" fill="var(--duck)"/><rect x="2" y="11" width="1.02" height="1.02" fill="var(--duck)"/><rect x="3" y="11" width="1.02" height="1.02" fill="var(--duck)"/><rect x="4" y="11" width="1.02" height="1.02" fill="var(--duck)"/><rect x="5" y="11" width="1.02" height="1.02" fill="var(--duck)"/><rect x="6" y="11" width="1.02" height="1.02" fill="var(--duck)"/><rect x="7" y="11" width="1.02" height="1.02" fill="var(--duck)"/><rect x="8" y="11" width="1.02" height="1.02" fill="var(--duck)"/><rect x="9" y="11" width="1.02" height="1.02" fill="var(--duck)"/><rect x="10" y="11" width="1.02" height="1.02" fill="var(--duck)"/><rect x="11" y="11" width="1.02" height="1.02" fill="var(--duck)"/><rect x="12" y="11" width="1.02" height="1.02" fill="var(--duck)"/><rect x="3" y="12" width="1.02" height="1.02" fill="var(--duck)"/><rect x="4" y="12" width="1.02" height="1.02" fill="var(--duck)"/><rect x="5" y="12" width="1.02" height="1.02" fill="var(--duck)"/><rect x="6" y="12" width="1.02" height="1.02" fill="var(--duck)"/><rect x="7" y="12" width="1.02" height="1.02" fill="var(--duck)"/><rect x="8" y="12" width="1.02" height="1.02" fill="var(--duck)"/><rect x="9" y="12" width="1.02" height="1.02" fill="var(--duck)"/><rect x="10" y="12" width="1.02" height="1.02" fill="var(--duck)"/><rect x="11" y="12" width="1.02" height="1.02" fill="var(--duck)"/><rect x="4" y="13" width="1.02" height="1.02" fill="var(--duck-lo)"/><rect x="5" y="13" width="1.02" height="1.02" fill="var(--duck-lo)"/><rect x="6" y="13" width="1.02" height="1.02" fill="var(--duck-lo)"/><rect x="7" y="13" width="1.02" height="1.02" fill="var(--duck-lo)"/><rect x="8" y="13" width="1.02" height="1.02" fill="var(--duck-lo)"/><rect x="9" y="13" width="1.02" height="1.02" fill="var(--duck-lo)"/><rect x="10" y="13" width="1.02" height="1.02" fill="var(--duck-lo)"/><rect x="0" y="15" width="1.02" height="1.02" fill="var(--water)"/><rect x="1" y="15" width="1.02" height="1.02" fill="var(--water)"/><rect x="4" y="15" width="1.02" height="1.02" fill="var(--water)"/><rect x="5" y="15" width="1.02" height="1.02" fill="var(--water)"/><rect x="6" y="15" width="1.02" height="1.02" fill="var(--water)"/><rect x="7" y="15" width="1.02" height="1.02" fill="var(--water)"/><rect x="10" y="15" width="1.02" height="1.02" fill="var(--water)"/><rect x="11" y="15" width="1.02" height="1.02" fill="var(--water)"/><rect x="12" y="15" width="1.02" height="1.02" fill="var(--water)"/><rect x="15" y="15" width="1.02" height="1.02" fill="var(--water)"/></svg>
+      <div class="chip c1"><b>3</b> agents · one memory</div>
+      <div class="chip c2">~<b>80ms</b> recall</div>
+      <div class="chip c3"><b>0</b> servers · <b>0</b> API keys</div>
+    </div>
+  </header>
+
+  <section style="padding-top:20px">
+    <div class="kicker">// live demo</div>
+    <h2>Merge sessions across terminals</h2>
+    <p class="sub">You're in OpenCode and realize the context you need is in a Claude Code session in another terminal. One command brings it over.</p>
+    <div class="term">
+      <div class="bar"><span></span><span></span><span></span><em>opencode · ~/work/api-gateway</em></div>
+      <pre id="demo"></pre>
+    </div>
+  </section>
+
+  <section id="use-cases">
+    <div class="kicker">// use cases</div>
+    <h2>What you can do with it</h2>
+    <p class="sub">quack-back stores the raw context. Your agent reads it and works out what matters for the task in front of it.</p>
+    <div class="grid">
+      <div class="card"><div class="ico">↺</div><h3>Pick up where you left off</h3><p>New session, new day, different agent. Run <code>/where-was-i</code> to see what was done, what's half-finished, and what's next.</p></div>
+      <div class="card"><div class="ico">⇄</div><h3>Merge live sessions</h3><p>Run <code>/pull-session</code> to read another terminal's latest turns, live, and bring over the goal, decisions and open problems.</p></div>
+      <div class="card"><div class="ico">⤳</div><h3>Switch agents mid-task</h3><p>Start in Claude Code and finish in OpenCode on another model, with the full history available to both.</p></div>
+      <div class="card"><div class="ico">?</div><h3>"How did I do this last time?"</h3><p>Run <code>/recall stripe webhooks</code> to find the session, in any repo, and read the actual transcript instead of a summary.</p></div>
+      <div class="card"><div class="ico">✕</div><h3>Stop repeating dead ends</h3><p>Errors are stored with normalized signatures. The same failure in another repo turns up the fix and the approaches that didn't work.</p></div>
+      <div class="card"><div class="ico">▤</div><h3>See where your time went</h3><p><code>quackback insights</code> shows repos, themes, files you keep touching, and errors that keep coming back without a fix.</p></div>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="kicker">// how it works</div>
+    <h2>Append everything. Query anything.</h2>
+    <p class="sub">Each session appends to its own file, so many agents can write at once with no lock and no daemon. DuckDB reads the JSONL and Parquet files directly at query time, so new turns are searchable immediately.</p>
+    <div class="flow">
+      <div class="box"><h4>Capture</h4><ul>
+        <li><b>Claude Code</b> · hooks, every turn</li>
+        <li><b>OpenCode</b> · plugin, every response</li>
+        <li><b>Codex</b> · import (experimental)</li></ul></div>
+      <div class="arrow">»</div>
+      <div class="box store"><h4>~/.quackback</h4><ul>
+        <li><b>transcripts</b> · everything, redacted</li>
+        <li><b>memories</b> · sessions, turns, commits, patterns, fixes</li>
+        <li><b>archive</b> · monthly Parquet, rolling retention</li></ul></div>
+      <div class="arrow">»</div>
+      <div class="box"><h4>Recall</h4><ul>
+        <li><b>MCP tools</b> · recall, sessions, session_context…</li>
+        <li><b>/slash commands</b> in every agent</li>
+        <li><b>auto-context</b> on Claude Code prompts</li></ul></div>
+    </div>
+  </section>
+
+  <section id="agents">
+    <div class="kicker">// agents</div>
+    <h2>Works across your harnesses</h2>
+    <table>
+      <tr><th>Agent</th><th>Capture</th><th>Tools</th><th>Status</th></tr>
+      <tr><td><b>Claude Code</b></td><td>Live: every prompt, turn and tool call (hooks)</td><td>MCP · /recall /where-was-i /pull-session · auto-context</td><td><span class="pill">supported</span></td></tr>
+      <tr><td><b>OpenCode</b></td><td>After every response (plugin)</td><td>MCP · /recall /where-was-i /pull-session</td><td><span class="pill">supported</span></td></tr>
+      <tr><td><b>Codex CLI</b></td><td>On import / MCP start</td><td>MCP · prompts</td><td><span class="pill exp">experimental</span></td></tr>
+      <tr><td><b>Any MCP client</b></td><td>Writes via <code>record</code></td><td><code>quackback serve</code></td><td><span class="pill">works</span></td></tr>
+    </table>
+    <div class="two">
+      <div class="note ok"><h3>Private by default</h3><ul>
+        <li>Local files only, with no network calls and no telemetry.</li>
+        <li>API keys, tokens and passwords are redacted before anything is written.</li>
+        <li>Plain JSONL and Parquet that you can read with DuckDB, pandas or <code>jq</code>, or delete any time.</li></ul></div>
+      <div class="note warn"><h3>Honest limits</h3><ul>
+        <li>Works on one machine only; there's no sync between computers yet.</li>
+        <li>Search matches keywords, not meaning, for now.</li>
+        <li>Redaction is pattern-based and can miss secrets that match no pattern.</li>
+        <li>Codex support is experimental.</li></ul></div>
+    </div>
+  </section>
+
+  <footer>
+    <span>quack-back · MIT licensed · built for people who live in their terminal</span>
+    <span><a href="https://github.com/gfuener/quack-back">GitHub</a> · <a href="https://github.com/gfuener/quack-back#readme">Docs</a> · <a href="https://github.com/gfuener/quack-back/issues">Issues</a></span>
+  </footer>
+</div>
+
+<script>
+document.querySelectorAll('.copy').forEach(b=>b.addEventListener('click',()=>{
+  navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent);
+  const t=b.textContent;b.textContent='copied';setTimeout(()=>b.textContent=t,1200);
+}));
+const lines=[
+  ['t-g','❯ '],['','/pull-session the rate limiter work\n\n',28],
+  ['t-dim','  ⚙ quackback_sessions {"hours":72}\n',0,500],
+  ['t-m','    4f1c2a9e · claude-code · api-gateway · ACTIVE (2m ago)\n',0,250],
+  ['t-m','    ses_d9ef… · opencode · api-gateway · likely this session\n',0,250],
+  ['t-dim','  ⚙ quackback_session_context {"ref":"4f1c2a9e","tail":true}\n\n',0,700],
+  ['t-a','  Pulled from your Claude Code session (2 min ago):\n',0,300],
+  ['','  • Goal: per-client rate limiting on the gateway\n',10],
+  ['','  • Done: token bucket → sliding window in gw/limit.go, tests pass\n',10],
+  ['','  • Decided: Redis-backed counters, 1-minute window\n',10],
+  ['','  • Open: README docs, load test with 2k rps\n\n',10],
+  ['t-g','  Continuing with the README section…',10]
+];
+const el=document.getElementById('demo');
+async function play(){
+  el.innerHTML='';
+  for(const [cls,text,speed=0,pause=0] of lines){
+    await new Promise(r=>setTimeout(r,pause));
+    const s=document.createElement('span'); if(cls) s.className=cls; el.appendChild(s);
+    if(!speed){s.textContent=text;continue}
+    for(const ch of text){s.textContent+=ch;await new Promise(r=>setTimeout(r,speed))}
+  }
+  const c=document.createElement('span');c.className='cursor';el.appendChild(c);
+  setTimeout(play,6000);
+}
+const io=new IntersectionObserver(e=>{if(e[0].isIntersecting){play();io.disconnect()}},{threshold:.3});
+io.observe(el);
+</script>
+</body>
+</html>

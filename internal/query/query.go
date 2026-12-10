@@ -285,7 +285,7 @@ func (db *DB) Recall(q string, o RecallOpts) ([]Hit, error) {
 	}
 
 	// IDF: a term found in most memories ("readme", "github") says little; a rare
-	// one ("apify", "sliding") says a lot. Weights come from the same filtered set.
+	// one ("kubernetes", "sliding") says a lot. Weights come from the same filtered set.
 	weights := make([]float64, len(terms))
 	if len(terms) > 0 {
 		dfs := make([]string, len(terms))
