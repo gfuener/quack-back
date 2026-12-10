@@ -222,10 +222,19 @@ func OpenCode(w io.Writer, write bool) error {
 	if err := os.MkdirAll(filepath.Dir(pluginPath), 0o755); err != nil {
 		return err
 	}
-	if err := os.WriteFile(pluginPath, []byte(openCodePlugin(Binary())), 0o644); err != nil {
-		return err
+	major := OpenCodeMajor()
+	if b, err := os.ReadFile(pluginPath); err == nil && !strings.Contains(string(b), pluginMarker) {
+		fmt.Fprintf(w, "Left %s alone: it wasn't written by quackback\n", pluginPath)
+	} else {
+		if err := os.WriteFile(pluginPath, []byte(openCodePlugin(Binary(), major)), 0o644); err != nil {
+			return err
+		}
+		format := "1.x"
+		if major >= 2 {
+			format = "2.x"
+		}
+		fmt.Fprintf(w, "Installed session-sync plugin %s (OpenCode %s format)\n", pluginPath, format)
 	}
-	fmt.Fprintf(w, "Installed session-sync plugin %s\n", pluginPath)
 	if err := writeCommands(w, filepath.Join(dir, "commands"), false); err != nil {
 		return err
 	}

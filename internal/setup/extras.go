@@ -1,12 +1,16 @@
 package setup
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
+	"time"
 )
 
 // Detect lists the supported agents that look installed.
@@ -106,11 +110,60 @@ func writeCommands(w io.Writer, dir string, withHint bool) error {
 	return nil
 }
 
-// openCodePlugin copies each OpenCode session into quackback when it goes idle
-// (after every response), so other sessions can see it right away.
-func openCodePlugin(bin string) string {
-	return `// Installed by quackback: syncs OpenCode sessions after every response.
-// Delete this file to turn it off.
+// pluginMarker identifies plugin files written by quackback; only those are
+// ever rewritten.
+const pluginMarker = "// Installed by quackback"
+
+// openCodePlugin returns the session-sync plugin for the given OpenCode major
+// version. The two formats are incompatible: 1.x loads named-export functions
+// that receive Bun's $ and return { event }, while 2.x requires a default
+// export { id, setup(ctx) } and delivers events through ctx.event.subscribe.
+func openCodePlugin(bin string, major int) string {
+	if major >= 2 {
+		return pluginMarker + ` (OpenCode 2.x format): copies OpenCode sessions into
+// quackback after every step and response, so other sessions see them right away.
+// Delete this file to turn it off. quackback rewrites it if OpenCode's version changes.
+import { spawn } from "node:child_process"
+
+const BIN = ` + fmt.Sprintf("%q", bin) + `
+// End of a turn: sync right away (opencode run exits right after it).
+const DONE = ["session.execution.succeeded", "session.execution.failed", "session.execution.interrupted", "session.idle"]
+// Mid-turn progress: coalesced, so a burst of steps starts one sync.
+const STEP = ["session.step.ended"]
+
+export default {
+  id: "quackback.sync",
+  setup(ctx) {
+    let stopped = false
+    const timers = new Map()
+    const run = (id) => {
+      clearTimeout(timers.get(id))
+      timers.delete(id)
+      try {
+        spawn(BIN, ["import", "opencode", "--session", id, "--quiet"], { detached: true, stdio: "ignore" }).unref()
+      } catch {}
+    }
+    const later = (id) => {
+      clearTimeout(timers.get(id))
+      timers.set(id, setTimeout(() => run(id), 300))
+    }
+    const events = ctx.event.subscribe({ types: [...DONE, ...STEP] })
+    ;(async () => {
+      try {
+        for await (const ev of events) {
+          if (stopped) break
+          const id = ev?.properties?.sessionID ?? ev?.data?.sessionID
+          if (id) (DONE.includes(ev.type) ? run : later)(id)
+        }
+      } catch {}
+    })()
+    return () => { stopped = true }
+  },
+}
+`
+	}
+	return pluginMarker + ` (OpenCode 1.x format): syncs OpenCode sessions after every response.
+// Delete this file to turn it off. quackback rewrites it if OpenCode's version changes.
 const BIN = ` + fmt.Sprintf("%q", bin) + `
 
 export const Quackback = async ({ $ }) => ({
@@ -122,4 +175,49 @@ export const Quackback = async ({ $ }) => ({
   },
 })
 `
+}
+
+var openCodeVersionRe = regexp.MustCompile(`(\d+)\.(\d+)\.(\d+)`)
+
+// OpenCodeMajor returns the installed OpenCode's major version, or 0 if it
+// can't be determined.
+func OpenCodeMajor() int {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "opencode", "--version").Output()
+	if err != nil {
+		return 0
+	}
+	m := openCodeVersionRe.FindStringSubmatch(string(out))
+	if m == nil {
+		return 0
+	}
+	n, _ := strconv.Atoi(m[1])
+	return n
+}
+
+func openCodePluginPath() string {
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".config", "opencode", "plugins", "quackback.js")
+}
+
+// RefreshOpenCodePlugin rewrites quackback's OpenCode plugin when it doesn't
+// match the installed OpenCode (for example after an upgrade from 1.x to 2.x).
+// Files without quackback's marker are left alone. It reports whether it
+// rewrote the file.
+func RefreshOpenCodePlugin() (bool, error) {
+	path := openCodePluginPath()
+	cur, err := os.ReadFile(path)
+	if err != nil || !strings.Contains(string(cur), pluginMarker) {
+		return false, nil
+	}
+	major := OpenCodeMajor()
+	if major == 0 {
+		return false, nil
+	}
+	want := openCodePlugin(Binary(), major)
+	if string(cur) == want {
+		return false, nil
+	}
+	return true, os.WriteFile(path, []byte(want), 0o644)
 }

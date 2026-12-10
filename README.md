@@ -49,7 +49,7 @@ None of them let you search across sessions, repos or agents, or let one agent u
 
 ```
  Claude Code ── hooks: every prompt, turn, tool call ─┐
- OpenCode ───── plugin: after every response ─────────┼─► transcripts/  everything, redacted (JSONL)
+ OpenCode ───── plugin: after every step & response ──┼─► transcripts/  everything, redacted (JSONL)
  Codex ──────── import (experimental) ────────────────┘   memories/     sessions, turns, commits, patterns,
                                                                          decisions, fixes, errors (JSONL)
  Any agent ◄── MCP tools: recall · search_transcripts · sessions · session_context · record · ...
@@ -58,7 +58,7 @@ None of them let you search across sessions, repos or agents, or let one agent u
 ```
 
 - **Two layers.** *Transcripts* are the complete record. *Memories* are a small index over them: one row per session, per turn (prompt, final response, files, commands), per commit, plus anything an agent records deliberately, such as patterns, decisions, fixes, and dead ends. Recall searches the index, `search_transcripts` does full-text search over everything, and `session_context` returns the complete original context, paged.
-- **Frequent writes.** Claude Code syncs on every prompt, at the end of every turn, and every ~10 s during long turns. OpenCode syncs after every response. Each sync copies only new data.
+- **Frequent writes.** Claude Code syncs on every prompt, at the end of every turn, and every ~10 s during long turns. OpenCode syncs after every step and every response. Each sync copies only new data.
 - **Sync on read.** Before any quack-back tool answers, it pulls in recently active sessions from all agents. A session running in another terminal is visible up to its latest written turn.
 - **No single-writer problem.** Every session appends to its own file, so any number of agents can write at once. DuckDB is only the query engine: each query reads the files directly, so new data is searchable immediately with nothing to load or schedule.
 - **Housekeeping.** At most once a day by default, raw files older than 30 days are compacted into monthly Parquet files, and data past retention is pruned. This runs in the background, triggered by Claude Code's session end or an MCP server start, so no cron job is needed.
@@ -84,7 +84,7 @@ quackback init
 | | Claude Code | OpenCode | Codex |
 |---|---|---|---|
 | MCP server | `claude mcp add --scope user` | `~/.config/opencode/opencode.json` | `~/.codex/config.toml` |
-| Live capture | hooks in `~/.claude/settings.json` | plugin `~/.config/opencode/plugins/quackback.js` | on import / MCP start |
+| Live capture | hooks in `~/.claude/settings.json` | plugin `~/.config/opencode/plugins/quackback.js` (1.x or 2.x format, kept in step with your OpenCode version) | on import / MCP start |
 | Slash commands | `~/.claude/commands/` | `~/.config/opencode/commands/` | `~/.codex/prompts/` |
 | Instructions | MCP server instructions | `~/.config/opencode/AGENTS.md` | `~/.codex/AGENTS.md` |
 | History import | last 30 days | last 30 days | last 30 days |
@@ -147,7 +147,7 @@ quack-back stores **full transcripts**, including your prompts, the agent's resp
 - **Local only.** quack-back makes no network calls. Files are `0600` in a `0700` directory.
 - **Redacted before writing.** It removes API keys (AWS, GitHub, OpenAI/Anthropic, Slack, Google), bearer tokens, JWTs, private keys, URL credentials, and `*_TOKEN=` / `*_PASSWORD=`-style values. Add your own patterns with `redact_patterns`. Redaction is pattern-based, so it **will** miss secrets that match no pattern.
 - **Capped.** Each tool call and its output is truncated to `max_tool_output_chars` (default 8,000).
-- **Read-only sources.** quack-back reads OpenCode's database read-only and only its session, message, and part tables. It never touches the credential tables in the same file.
+- **Read-only sources.** quack-back opens OpenCode's database read-only and reads only its session tables (`session`, `message`, `part` on 1.x; `session_v2`, `session_message`, `session_part` on 2.x). It never queries the account, credential or `env_secret` tables in the same file.
 - **Turning it down or off.** Set `capture.transcripts = false` to keep only the memory index. To delete data, remove a day directory or `rm -rf ~/.quackback`.
 
 ## Limitations
@@ -155,8 +155,8 @@ quack-back stores **full transcripts**, including your prompts, the agent's resp
 Honest notes on where it falls short today:
 
 - **One machine.** There is no sync between computers. Putting `QUACKBACK_HOME` in a synced folder may work but is untested.
-- **Capture depends on each agent's storage format.** These formats are undocumented and change. Claude Code and OpenCode readers are tested against current versions. **Codex support is experimental**: it follows the rollout file format but has seen little real data.
-- **Capture timing differs.** Claude Code is captured live, OpenCode after each response (plugin), and Codex only when imported (on MCP server start, on daily upkeep, or with `quackback import codex`).
+- **Capture depends on each agent's storage format.** These formats are undocumented and change. Claude Code and OpenCode readers are tested against current versions: OpenCode **1.x and 2.x** are both supported, including the 1.x → 2.x database migration (already-captured sessions continue without duplicates). **Codex support is experimental**: it follows the rollout file format but has seen little real data.
+- **Capture timing differs.** Claude Code is captured live, OpenCode after each step and response (plugin), and Codex only when imported (on MCP server start, on daily upkeep, or with `quackback import codex`).
 - **Agents decide when to use it.** MCP tools and slash commands are available, but an agent may not call `recall` unprompted. Claude Code's automatic context helps. Elsewhere, use the slash commands.
 - **Search is lexical**, by keywords and error signatures, with no embeddings. "Auth" won't match "login" unless both words appear. Semantic search is on the roadmap.
 - **Old memories can mislead.** Results show their age and outcome, and the agent is told to verify them, but stale context is a real risk.

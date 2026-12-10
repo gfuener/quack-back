@@ -17,7 +17,9 @@ import (
 const AgentOpenCode = "opencode"
 
 // openOpenCode opens OpenCode's database read-only. quackback only ever reads
-// the session, message and part tables.
+// the session tables (v1: session, message, part; v2: session_v2,
+// session_message). The same database holds account, credential and
+// env_secret tables, which are never queried.
 func openOpenCode(path string) (*sql.DB, error) {
 	if _, err := os.Stat(path); err != nil {
 		return nil, fmt.Errorf("OpenCode database not found at %s", path)
@@ -35,13 +37,21 @@ func ImportOpenCode(cfg *config.Config, days int, sessionID string) (int, error)
 	}
 	defer db.Close()
 
-	q := `SELECT id, directory, title, time_updated FROM session WHERE parent_id IS NULL AND time_updated >= ?`
+	// OpenCode 2.x moved sessions to session_v2 (copying v1 sessions over on
+	// upgrade); 1.x has only the v1 tables.
+	v2 := hasTable(db, "session_v2")
+	table, sync := "session", syncOpenCodeSession
+	if v2 {
+		table, sync = "session_v2", syncOpenCodeV2
+	}
+	cols := `SELECT id, directory, coalesce(title, ''), time_updated FROM ` + table
+	q := cols + ` WHERE parent_id IS NULL AND time_updated >= ?`
 	args := []any{int64(0)}
 	if days > 0 {
 		args[0] = time.Now().AddDate(0, 0, -days).UnixMilli()
 	}
 	if sessionID != "" {
-		q = `SELECT id, directory, title, time_updated FROM session WHERE id = ?`
+		q = cols + ` WHERE id = ?`
 		args = []any{sessionID}
 	}
 	rows, err := db.Query(q+" ORDER BY time_updated", args...)
@@ -65,7 +75,7 @@ func ImportOpenCode(cfg *config.Config, days int, sessionID string) (int, error)
 
 	n := 0
 	for _, s := range list {
-		changed, err := syncOpenCodeSession(cfg, db, path, s.id, s.dir, s.title, s.updated)
+		changed, err := sync(cfg, db, path, s.id, s.dir, s.title, s.updated)
 		if err != nil {
 			return n, fmt.Errorf("session %s: %w", s.id, err)
 		}

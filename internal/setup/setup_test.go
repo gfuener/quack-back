@@ -104,3 +104,52 @@ func TestCodexAndOpenCodeWrite(t *testing.T) {
 }
 
 func mustJSON(v any) string { b, _ := json.Marshal(v); return string(b) }
+
+// fakeOpenCode puts an `opencode` on PATH that reports the given version.
+func fakeOpenCode(t *testing.T, version string) {
+	t.Helper()
+	dir := os.Getenv("PATH")
+	script := "#!/bin/sh\necho '" + version + "'\n"
+	if err := os.WriteFile(filepath.Join(dir, "opencode"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestOpenCodePluginMatchesVersion(t *testing.T) {
+	home := sandbox(t)
+	plugin := filepath.Join(home, ".config", "opencode", "plugins", "quackback.js")
+	read := func() string { b, _ := os.ReadFile(plugin); return string(b) }
+
+	fakeOpenCode(t, "1.18.20")
+	if err := OpenCode(io.Discard, true); err != nil {
+		t.Fatal(err)
+	}
+	if p := read(); !strings.Contains(p, "export const Quackback") || strings.Contains(p, "export default") {
+		t.Fatalf("1.x plugin expected:\n%s", p)
+	}
+
+	// OpenCode is upgraded to 2.x: the next `quackback serve` rewrites the plugin.
+	fakeOpenCode(t, "opencode v2.5.1")
+	if changed, err := RefreshOpenCodePlugin(); err != nil || !changed {
+		t.Fatalf("refresh: changed=%v err=%v", changed, err)
+	}
+	p := read()
+	for _, want := range []string{"export default", `id: "quackback.sync"`, "ctx.event.subscribe", "session.execution.succeeded", `"import", "opencode", "--session"`} {
+		if !strings.Contains(p, want) {
+			t.Fatalf("2.x plugin missing %q:\n%s", want, p)
+		}
+	}
+	if changed, _ := RefreshOpenCodePlugin(); changed {
+		t.Fatal("refresh should be a no-op when the plugin already matches")
+	}
+
+	// A plugin file the user wrote is never touched.
+	_ = os.WriteFile(plugin, []byte("// my own plugin"), 0o644)
+	fakeOpenCode(t, "1.18.20")
+	if changed, _ := RefreshOpenCodePlugin(); changed || read() != "// my own plugin" {
+		t.Fatal("user's plugin must not be rewritten")
+	}
+	if err := OpenCode(io.Discard, true); err != nil || read() != "// my own plugin" {
+		t.Fatal("setup must not overwrite the user's plugin")
+	}
+}

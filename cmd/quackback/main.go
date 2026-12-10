@@ -100,6 +100,17 @@ func run(cmd string, args []string) error {
 	case "serve":
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 		defer stop()
+		if os.Getenv("QUACKBACK_AGENT") == "opencode" {
+			// OpenCode starts this server on every launch: keep the sync plugin
+			// in the format the installed OpenCode expects (1.x and 2.x differ).
+			go func() {
+				if changed, err := setup.RefreshOpenCodePlugin(); err != nil {
+					hooks.LogError(cfg, fmt.Errorf("refresh opencode plugin: %w", err))
+				} else if changed {
+					fmt.Fprintln(os.Stderr, "quackback: updated the OpenCode plugin for this OpenCode version (takes effect next launch)")
+				}
+			}()
+		}
 		return mcpserver.Serve(ctx, cfg, version)
 	case "setup":
 		return cmdSetup(args)
