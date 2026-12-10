@@ -158,6 +158,9 @@ func Sessions(list []query.SessionInfo) string {
 		if s.Active {
 			state = "ACTIVE (" + Age(s.LastActive, now) + ")"
 		}
+		if s.LikelySelf {
+			state += " · likely this session"
+		}
 		title := s.Title
 		if title == "" {
 			title = s.LastPrompt

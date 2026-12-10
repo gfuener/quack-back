@@ -145,14 +145,14 @@ func TestClaudeIncrementalSync(t *testing.T) {
 	if len(hits) != 1 || hits[0].TurnID != "p1" || !strings.Contains(hits[0].Prompt, "rate limiting") {
 		t.Fatalf("search: %+v", hits)
 	}
-	list, err := db.ListSessions("", 0, 5)
+	list, err := db.ListSessions("", "", 0, 5)
 	if err != nil || len(list) != 1 || list[0].Title != "API gateway rate limiting" || list[0].Turns != 2 {
 		t.Fatalf("sessions: %+v %v", list, err)
 	}
-	if list, err := db.ListSessions("", 3*time.Hour, 5); err != nil || len(list) != 1 {
+	if list, err := db.ListSessions("", "", 3*time.Hour, 5); err != nil || len(list) != 1 {
 		t.Fatalf("sessions within 3h: %+v %v", list, err)
 	}
-	if list, err := db.ListSessions("", time.Minute, 5); err != nil || len(list) != 0 {
+	if list, err := db.ListSessions("", "", time.Minute, 5); err != nil || len(list) != 0 {
 		t.Fatalf("sessions within 1m should be empty: %+v %v", list, err)
 	}
 }
@@ -244,7 +244,7 @@ func TestCodexImport(t *testing.T) {
 	}
 	db, _ := query.Open(cfg)
 	defer db.Close()
-	list, _ := db.ListSessions("", 0, 5)
+	list, _ := db.ListSessions("", "codex", 0, 5)
 	if len(list) != 1 || list[0].SessionID != "codex-1" || list[0].Agent != "codex" || list[0].Turns != 1 {
 		t.Fatalf("sessions: %+v", list)
 	}

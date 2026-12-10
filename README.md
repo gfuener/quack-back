@@ -94,7 +94,7 @@ Every config file is backed up before it is changed. To change one agent at a ti
 |---|---|
 | `recall(query, this_repo?, days?, kinds?)` | Search the memory index for sessions, turns, commits, patterns, decisions, fixes, and errors. |
 | `search_transcripts(query, this_repo?, agent?, days?)` | Full-text search over every prompt, response, tool call, and output. |
-| `sessions(this_repo?, hours?)` | List active and recent sessions across agents and terminals. |
+| `sessions(this_repo?, agent?, hours?)` | List active and recent sessions across agents and terminals. The caller's own session is flagged "likely this session". |
 | `session_context(ref, tail?, offset?, max_chars?)` | Read the full transcript of a session or one turn, paged. `tail` starts from the latest context. |
 | `recent(this_repo?, kinds?)` | Show the latest memories. |
 | `record(kind, summary, ...)` | Save a `pattern`, `decision`, `fix`, `dead_end`, `task`, `note`, or a `session` summary (for agents without automatic capture). |

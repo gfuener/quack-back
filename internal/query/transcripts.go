@@ -271,10 +271,11 @@ type SessionInfo struct {
 	Turns      int64     `json:"turns"`
 	LastPrompt string    `json:"last_prompt"`
 	Active     bool      `json:"active"` // activity in the last 15 minutes
+	LikelySelf bool      `json:"likely_self,omitempty"`
 }
 
 // ListSessions lists sessions by recent activity, across all agents.
-func (db *DB) ListSessions(repo string, within time.Duration, limit int) ([]SessionInfo, error) {
+func (db *DB) ListSessions(repo, agent string, within time.Duration, limit int) ([]SessionInfo, error) {
 	if limit <= 0 {
 		limit = 10
 	}
@@ -283,6 +284,10 @@ func (db *DB) ListSessions(repo string, within time.Duration, limit int) ([]Sess
 	if repo != "" {
 		where += " AND repo = ?"
 		args = append(args, repo)
+	}
+	if agent != "" {
+		where += " AND agent = ?"
+		args = append(args, agent)
 	}
 	if within > 0 {
 		where += " AND last_active >= ?::TIMESTAMP"

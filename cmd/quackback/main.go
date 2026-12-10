@@ -39,7 +39,7 @@ Setup:
 Find past work:
   quackback recall <query...>   [--this-repo] [--repo R] [--days N] [--kinds a,b] [--limit N] [--json]
   quackback search <query...>   [--this-repo] [--agent A] [--days N] [--limit N] [--json]   full-text, transcripts
-  quackback sessions            [--this-repo] [--hours N] [--limit N] [--json]   active / recent sessions
+  quackback sessions            [--this-repo] [--agent A] [--hours N] [--limit N] [--json]   active / recent sessions
   quackback session <ref>       [--tail] [--offset N] [--max-chars N]   full transcript (sess-.., turn-.., id)
   quackback recent              [--this-repo] [--kinds a,b] [--limit N] [--json]
   quackback insights            [--this-repo] [--days N] [--json]   where you worked, themes, recurring trouble
@@ -530,6 +530,7 @@ func cmdSearch(cfg *config.Config, args []string) error {
 func cmdSessions(cfg *config.Config, args []string) error {
 	fs := flag.NewFlagSet("sessions", flag.ContinueOnError)
 	thisRepo := fs.Bool("this-repo", false, "only the current repo")
+	agent := fs.String("agent", "", "only this agent (claude-code, opencode, codex)")
 	hours := fs.Int("hours", 72, "active in the last N hours (0 = any time)")
 	limit := fs.Int("limit", 10, "max sessions")
 	asJSON := fs.Bool("json", false, "JSON output")
@@ -545,7 +546,7 @@ func cmdSessions(cfg *config.Config, args []string) error {
 		return err
 	}
 	defer db.Close()
-	list, err := db.ListSessions(repo, time.Duration(*hours)*time.Hour, *limit)
+	list, err := db.ListSessions(repo, *agent, time.Duration(*hours)*time.Hour, *limit)
 	if err != nil {
 		return err
 	}

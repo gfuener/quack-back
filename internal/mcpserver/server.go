@@ -67,9 +67,10 @@ type markIn struct {
 }
 
 type sessionsIn struct {
-	ThisRepo bool `json:"this_repo,omitempty" jsonschema:"only sessions in the current repo"`
-	Hours    int  `json:"hours,omitempty" jsonschema:"only sessions active in the last N hours (default 72)"`
-	Limit    int  `json:"limit,omitempty" jsonschema:"max sessions (default 10)"`
+	ThisRepo bool   `json:"this_repo,omitempty" jsonschema:"only sessions in the current repo"`
+	Agent    string `json:"agent,omitempty" jsonschema:"only this agent: claude-code, opencode, codex"`
+	Hours    int    `json:"hours,omitempty" jsonschema:"only sessions active in the last N hours (default 72)"`
+	Limit    int    `json:"limit,omitempty" jsonschema:"max sessions (default 10)"`
 }
 
 type contextIn struct {
@@ -241,9 +242,18 @@ func New(cfg *config.Config, cwd string, version string) *mcp.Server {
 		if hours <= 0 {
 			hours = 72
 		}
-		list, err := db.ListSessions(repo, time.Duration(hours)*time.Hour, in.Limit)
+		list, err := db.ListSessions(repo, in.Agent, time.Duration(hours)*time.Hour, in.Limit)
 		if err != nil {
 			return nil, nil, err
+		}
+		// The caller can't name its own session id; flag the best guess so it
+		// isn't mistaken for "the other terminal": the most recently active
+		// session of the same agent in the same working directory.
+		for i := range list {
+			if list[i].Agent == agent && list[i].Active && (list[i].Cwd == "" || list[i].Cwd == cwd) {
+				list[i].LikelySelf = true
+				break
+			}
 		}
 		return textResult(format.Sessions(list)), nil, nil
 	})
