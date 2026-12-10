@@ -33,3 +33,18 @@ QUACKBACK_HOME=/tmp/qb ./bin/quackback recall "something"   # use a scratch data
 - **Agent storage formats change.** Readers in `internal/capture` must tolerate unknown fields and line types, and must never read anything beyond session content (OpenCode's database also holds credentials). Add a fixture-based test for any format change.
 - **Error-signature heuristics** live in `internal/text`. If you improve them, add a case to `TestPickErrorLine` using real tool output.
 - Run `gofmt` and include tests with behavior changes.
+
+## Releasing
+
+macOS runners are often unavailable for this repo, so releases are finished on a Mac:
+
+1. Tag and push: `git tag -a v0.3.0 -m "quack-back v0.3.0" && git push origin v0.3.0`.
+   The release workflow builds the Linux binaries into a **draft** release.
+2. On a Mac, once the draft exists: `make release-mac VERSION=v0.3.0`.
+   It runs the tests on macOS, builds both macOS binaries (Apple Silicon and
+   Intel) from the tag, adds them and their checksums to the draft, and publishes it.
+   `DRY_RUN=1 make release-mac VERSION=v0.3.0` tests and builds without touching GitHub.
+
+`install.sh` only sees published releases, so nobody gets a release that's missing a platform.
+CI runs the tests on Linux for every push; to run them on macOS too, start the `ci`
+workflow by hand (Actions → ci → Run workflow).

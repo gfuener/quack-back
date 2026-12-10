@@ -1,6 +1,10 @@
 name: release
 
-# Push a tag like v0.1.0 to build binaries and publish a GitHub release.
+# Push a tag like v0.3.0: this builds the Linux binaries into a draft release.
+# Then, on a Mac, run `make release-mac VERSION=v0.3.0`: it tests, builds the
+# macOS binaries, adds them and the checksums, and publishes the release.
+# (macOS runners are often unavailable for this repo.) Drafts are invisible to
+# install.sh, so it never sees a release that's missing a platform.
 on:
   push:
     tags: ["v*"]
@@ -16,9 +20,6 @@ jobs:
         include:
           - { os: ubuntu-latest,    goos: linux,  arches: amd64 }
           - { os: ubuntu-24.04-arm, goos: linux,  arches: arm64 }
-          # One macOS job builds both: macOS runners are scarce, and Apple Silicon
-          # cross-compiles Intel with clang -arch x86_64.
-          - { os: macos-latest,     goos: darwin, arches: "arm64 amd64" }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -32,11 +33,9 @@ jobs:
           ARCHES: ${{ matrix.arches }}
         run: |
           for arch in $ARCHES; do
-            cc=cc
-            if [ "$GOOS/$arch" = darwin/amd64 ]; then cc="clang -arch x86_64"; fi
             name=quackback_${GITHUB_REF_NAME#v}_${GOOS}_${arch}
             mkdir -p dist/$name
-            GOARCH=$arch CC="$cc" go build -trimpath -ldflags "-s -w -X main.version=${GITHUB_REF_NAME}" -o dist/$name/quackback ./cmd/quackback
+            GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=${GITHUB_REF_NAME}" -o dist/$name/quackback ./cmd/quackback
             file dist/$name/quackback
             cp LICENSE README.md dist/$name/
             tar -C dist -czf dist/$name.tar.gz $name
@@ -59,4 +58,4 @@ jobs:
       - name: publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --generate-notes --draft

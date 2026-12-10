@@ -4,13 +4,17 @@ on:
   push:
     branches: [main]
   pull_request:
+  # macOS runners are often unavailable for this repo, so macOS tests run only
+  # when started by hand (Actions -> ci -> Run workflow) and before every
+  # release, on a Mac, by scripts/release-mac.sh.
+  workflow_dispatch:
 
 jobs:
   test:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ github.event_name == 'workflow_dispatch' && fromJSON('["ubuntu-latest","macos-latest"]') || fromJSON('["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
