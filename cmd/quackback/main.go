@@ -59,6 +59,7 @@ Plumbing:
   quackback maintain [--if-due] [--quiet]             import recent sessions + compact
   quackback compact [--dry-run] [--quiet]
   quackback stats [--json] | path | version
+  quackback update [--check] [--version vX.Y.Z]       download, verify and install a release
   quackback serve                                     MCP server (stdio)
   quackback hook claude                               Claude Code hook handler (reads stdin)
 
@@ -92,6 +93,8 @@ func run(cmd string, args []string) error {
 	case "version", "--version":
 		fmt.Println("quackback", version)
 		return nil
+	case "update":
+		return cmdUpdate(args)
 	}
 	cfg, err := config.Load("")
 	if err != nil {

@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping! quackback is a small Go program. Please keep it that way: no daemons, no network calls, and plain files on disk.
+Thanks for helping! quackback is a small Go program. Please keep it that way: no daemons, no network calls (`quackback update` is the one exception, and only runs when asked), and plain files on disk.
 
 ## Dev setup
 

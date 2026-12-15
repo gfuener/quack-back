@@ -235,9 +235,9 @@ footer{padding:46px 0 60px;border-top:1px solid var(--line);color:var(--dim);fon
     </table>
     <div class="two">
       <div class="note ok"><h3>Private by default</h3><ul>
-        <li>Local files only, with no network calls and no telemetry.</li>
+        <li>Local files only, with no telemetry. The only network access is <code>quackback update</code>, when you run it.</li>
         <li>API keys, tokens and passwords are redacted before anything is written.</li>
-        <li>Plain JSONL and Parquet that you can read with DuckDB, pandas or <code>jq</code>, or delete any time.</li></ul></div>
+        <li>Plain JSONL and Parquet that you can read with DuckDB, pandas or <code>jq</code>. Remove a session or a leaked string with <code>quackback forget</code>.</li></ul></div>
       <div class="note warn"><h3>Honest limits</h3><ul>
         <li>Works on one machine only; there's no sync between computers yet.</li>
         <li>Search matches keywords, not meaning, for now.</li>
