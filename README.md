@@ -4,6 +4,8 @@
 
 🌐 **[gfuener.github.io/quack-back](https://gfuener.github.io/quack-back/)**
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/gfuener-quack-back-jg2ewc?v=2e52fc66d2e29f5af8b10b521a26b9c1)](https://m8ven.ai/mcp/gfuener-quack-back-jg2ewc?s=readme)
+
 quack-back copies everything from your Claude Code, OpenCode and Codex sessions into one local store: prompts, responses, tool calls, and their output. Any agent can then search it and read it back.
 
 - Start a fresh session and pick up where you left off yesterday, even if yesterday was a different agent.
