@@ -50,6 +50,10 @@ Record:
                    [--command C] [--files a,b] [--tags a,b] [--outcome O]
   quackback outcome <id> <worked|partial|reverted|unknown> [--note N]
 
+Forget:
+  quackback forget <session-ref...>  [--dry-run] [--yes]   delete sessions from quackback's store, for good
+  quackback forget --text S | --stdin [--dry-run] [--yes]  replace a string (e.g. a leaked token) everywhere
+
 Plumbing:
   quackback import [all|claude|opencode|codex] [--days N] [--session ID]
   quackback maintain [--if-due] [--quiet]             import recent sessions + compact
@@ -142,6 +146,8 @@ func run(cmd string, args []string) error {
 		return cmdStats(cfg, args)
 	case "compact":
 		return cmdCompact(cfg, args)
+	case "forget":
+		return cmdForget(cfg, args)
 	}
 	return fmt.Errorf("unknown command %q (see quackback help)", cmd)
 }

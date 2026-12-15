@@ -125,6 +125,8 @@ quackback recall "stripe webhook retries"
 quackback search "token bucket" --days 30
 quackback insights --this-repo
 quackback sql "SELECT agent, count(DISTINCT session_id) FROM transcripts GROUP BY 1"
+quackback forget 4f1c2a9e                   # delete a session from quack-back, for good
+pbpaste | quackback forget --stdin          # replace a leaked string everywhere with [forgotten]
 ```
 
 ## Data and retention
@@ -135,7 +137,8 @@ quackback sql "SELECT agent, count(DISTINCT session_id) FROM transcripts GROUP B
 ├── transcripts/YYYY-MM-DD/<agent>-<session>.jsonl   # everything, redacted
 ├── events/YYYY-MM-DD/<session>.jsonl                # memory index
 ├── archive/{transcripts,events}-YYYY-MM.parquet     # compacted
-└── state/                                           # per-session sync cursors
+├── state/                                           # per-session sync cursors
+└── forgotten/                                       # sessions removed with `quackback forget`
 ```
 
 Defaults: compaction after 30 days, transcripts kept **180 days**, and memories kept **365 days**. Everything is configurable in `config.toml`. Measured on real use, 198 MB of native Claude Code transcripts became **8.4 MB** in quack-back. Most of the native size is API request blobs and file snapshots, not conversation.
@@ -148,7 +151,8 @@ quack-back stores **full transcripts**, including your prompts, the agent's resp
 - **Redacted before writing.** It removes API keys (AWS, GitHub, OpenAI/Anthropic, Slack, Google), bearer tokens, JWTs, private keys, URL credentials, and `*_TOKEN=` / `*_PASSWORD=`-style values. Add your own patterns with `redact_patterns`. Redaction is pattern-based, so it **will** miss secrets that match no pattern.
 - **Capped.** Each tool call and its output is truncated to `max_tool_output_chars` (default 8,000).
 - **Read-only sources.** quack-back opens OpenCode's database read-only and reads only its session tables (`session`, `message`, `part` on 1.x; `session_v2`, `session_message`, `session_part` on 2.x). It never queries the account, credential or `env_secret` tables in the same file.
-- **Turning it down or off.** Set `capture.transcripts = false` to keep only the memory index. To delete data, remove a day directory or `rm -rf ~/.quackback`.
+- **Forgetting.** `quackback forget <session>` deletes a session's transcript, memories and sync state, and marks it so it is never captured again, even if it continues. `quackback forget --text S` (or `--stdin`, which keeps it out of shell history) replaces a string such as a leaked token with `[forgotten]` everywhere it is stored. Both show what will change and ask first; `--dry-run` only shows. They change **quack-back's copy only**: the agent's own transcript keeps it, and a leaked secret still needs rotating. To keep a string out of future captures, add it to `redact_patterns`.
+- **Turning it down or off.** Set `capture.transcripts = false` to keep only the memory index, or `rm -rf ~/.quackback` to delete everything.
 
 ## Limitations
 

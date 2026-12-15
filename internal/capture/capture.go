@@ -118,6 +118,7 @@ type Session struct {
 	State   State
 	records []Record
 	touched []TurnState
+	skip    bool // forgotten session: read past it, store nothing
 }
 
 var editTools = map[string]bool{
@@ -140,7 +141,8 @@ func Open(cfg *config.Config, agent, sessionID, source string) (*Session, error)
 	if err != nil {
 		return nil, err
 	}
-	s := &Session{cfg: cfg, red: red, State: State{Agent: agent, SessionID: sessionID, Source: source}}
+	s := &Session{cfg: cfg, red: red, State: State{Agent: agent, SessionID: sessionID, Source: source},
+		skip: store.IsForgotten(cfg, sessionID)}
 	if b, err := os.ReadFile(statePath(cfg, agent, sessionID)); err == nil {
 		_ = json.Unmarshal(b, &s.State)
 		s.State.Source = source
@@ -155,6 +157,9 @@ func (s *Session) Reset() {
 
 // Add processes one entry.
 func (s *Session) Add(e Entry) {
+	if s.skip {
+		return
+	}
 	st := &s.State
 	ts := e.TS.UTC().Format(store.TimeFormat)
 	if e.TS.IsZero() {
@@ -283,6 +288,10 @@ func (s *Session) relPath(p string) string {
 // Finish writes transcript records and index events, then saves state.
 // lastResponse (optional) fills in the final reply when the source lags behind.
 func (s *Session) Finish(lastResponse string) error {
+	if s.skip { // keep only the read position, so the source isn't re-read every sync
+		s.records, s.touched = nil, nil
+		return s.save()
+	}
 	st := &s.State
 	if lastResponse = strings.TrimSpace(lastResponse); lastResponse != "" {
 		st.LastText = lastResponse
