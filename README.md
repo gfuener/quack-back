@@ -91,6 +91,15 @@ quackback init
 
 Every config file is backed up before it is changed. To change one agent at a time, use `quackback setup <claude|opencode|codex>`, which prints the changes, and add `--write` to apply them.
 
+**Updating:**
+
+```sh
+quackback update --check   # is there a newer release?
+quackback update           # download it, verify the checksum, replace the binary
+```
+
+`update` only works on release builds installed with `install.sh`. Builds from source (`go install`) are left alone; rebuild them instead. Releases before v0.3.0 don't have `update`, so rerun the install command once to get it.
+
 ## Using it
 
 **In your agent** (slash commands):
@@ -147,7 +156,7 @@ Defaults: compaction after 30 days, transcripts kept **180 days**, and memories 
 
 quack-back stores **full transcripts**, including your prompts, the agent's responses, commands, and tool output such as file contents the agent read. Know that before you turn it on.
 
-- **Local only.** quack-back makes no network calls. Files are `0600` in a `0700` directory.
+- **Local only.** quack-back makes no network calls, except `quackback update` when you run it, which talks to GitHub to fetch a release. There are no background update checks. Files are `0600` in a `0700` directory.
 - **Redacted before writing.** It removes API keys (AWS, GitHub, OpenAI/Anthropic, Slack, Google), bearer tokens, JWTs, private keys, URL credentials, and `*_TOKEN=` / `*_PASSWORD=`-style values. Add your own patterns with `redact_patterns`. Redaction is pattern-based, so it **will** miss secrets that match no pattern.
 - **Capped.** Each tool call and its output is truncated to `max_tool_output_chars` (default 8,000).
 - **Read-only sources.** quack-back opens OpenCode's database read-only and reads only its session tables (`session`, `message`, `part` on 1.x; `session_v2`, `session_message`, `session_part` on 2.x). It never queries the account, credential or `env_secret` tables in the same file.
