@@ -106,8 +106,14 @@ func AgentFromEnv() string {
 	return "unknown"
 }
 
+// ErrForgotten is returned when an event belongs to a forgotten session.
+var ErrForgotten = fmt.Errorf("session was forgotten (quackback forget); not recording")
+
 // Append validates, redacts and writes one event.
 func Append(cfg *config.Config, in Input) (*Event, error) {
+	if IsForgotten(cfg, in.SessionID) {
+		return nil, ErrForgotten
+	}
 	if !slices.Contains(Kinds, in.Kind) {
 		return nil, fmt.Errorf("unknown kind %q (want one of %s)", in.Kind, strings.Join(Kinds, ", "))
 	}
@@ -210,4 +216,25 @@ func SplitList(s string) []string {
 		return nil
 	}
 	return cleanList(strings.Split(s, ","))
+}
+
+// ForgottenDir holds one marker file per session removed with `quackback forget`.
+func ForgottenDir(cfg *config.Config) string { return filepath.Join(cfg.Home, "forgotten") }
+
+// IsForgotten reports whether a session was forgotten: nothing from it is stored again.
+func IsForgotten(cfg *config.Config, sessionID string) bool {
+	if sessionID == "" {
+		return false
+	}
+	_, err := os.Stat(filepath.Join(ForgottenDir(cfg), unsafeName.ReplaceAllString(sessionID, "_")))
+	return err == nil
+}
+
+// MarkForgotten records that a session must never be captured again.
+func MarkForgotten(cfg *config.Config, sessionID string) error {
+	if err := os.MkdirAll(ForgottenDir(cfg), 0o700); err != nil {
+		return err
+	}
+	path := filepath.Join(ForgottenDir(cfg), unsafeName.ReplaceAllString(sessionID, "_"))
+	return os.WriteFile(path, []byte(sessionID+"\n"), 0o600)
 }

@@ -8,6 +8,7 @@ package hooks
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -150,6 +151,14 @@ func onToolFailure(cfg *config.Config, p *Payload) error {
 		Kind: store.KindError, Command: in.Command, ErrorText: body, Tags: tags,
 		Agent: agentName, Cwd: p.Cwd, SessionID: p.SessionID,
 	})
+	return ignoreForgotten(err)
+}
+
+// ignoreForgotten: a forgotten session is not an error, just nothing to record.
+func ignoreForgotten(err error) error {
+	if errors.Is(err, store.ErrForgotten) {
+		return nil
+	}
 	return err
 }
 
@@ -199,7 +208,7 @@ func onToolSuccess(cfg *config.Config, p *Payload) error {
 		ID: "commit-" + c.Hash[:12], Kind: store.KindTask, Summary: c.Subject, Details: details,
 		Files: files, Tags: []string{"commit"}, Agent: agentName, Cwd: p.Cwd, SessionID: p.SessionID,
 	})
-	return err
+	return ignoreForgotten(err)
 }
 
 // --- context injection -------------------------------------------------------------

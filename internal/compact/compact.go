@@ -272,3 +272,6 @@ func touch(cfg *config.Config, dryRun bool) {
 		_ = os.WriteFile(filepath.Join(cfg.Home, stampFile), []byte(time.Now().UTC().Format(time.RFC3339)+"\n"), 0o600)
 	}
 }
+
+// Lock takes the compaction lock, for other commands that rewrite archive files.
+func Lock(cfg *config.Config) (func(), error) { return lock(cfg) }
