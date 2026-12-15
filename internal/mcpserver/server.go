@@ -100,6 +100,25 @@ type recentIn struct {
 	Limit    int      `json:"limit,omitempty" jsonschema:"max results (default 10)"`
 }
 
+// Tool annotations tell MCP hosts how a tool behaves, so they can decide what
+// needs the user's confirmation. All four hints are set explicitly: some
+// directories reject tools that leave any of them to the defaults.
+//
+// "Read-only" tools may first sync recently active agent sessions into
+// quackback's own store (see open in New); they never change anything else.
+// No tool touches the network ("open world" is false for all of them).
+func readOnly(title string) *mcp.ToolAnnotations {
+	return &mcp.ToolAnnotations{Title: title, ReadOnlyHint: true, DestructiveHint: ptr(false), IdempotentHint: true, OpenWorldHint: ptr(false)}
+}
+
+// appends is for tools that add a memory. Nothing is ever overwritten or deleted,
+// so they are not destructive. idempotent: repeating the call changes nothing more.
+func appends(title string, idempotent bool) *mcp.ToolAnnotations {
+	return &mcp.ToolAnnotations{Title: title, ReadOnlyHint: false, DestructiveHint: ptr(false), IdempotentHint: idempotent, OpenWorldHint: ptr(false)}
+}
+
+func ptr[T any](v T) *T { return &v }
+
 func textResult(s string) *mcp.CallToolResult {
 	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: s}}}
 }
@@ -127,6 +146,7 @@ func New(cfg *config.Config, cwd string, version string) *mcp.Server {
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "recall",
+		Annotations: readOnly("Recall past work"),
 		Description: "Search past work across sessions, days, repos and agents: session summaries, commits/tasks, patterns, decisions, fixes, dead ends, errors. Use it when starting a task that may have been done before, or when an error looks familiar.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in recallIn) (*mcp.CallToolResult, any, error) {
 		db, err := open()
@@ -149,6 +169,7 @@ func New(cfg *config.Config, cwd string, version string) *mcp.Server {
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "record",
+		Annotations: appends("Record a memory", false),
 		Description: "Save something worth remembering beyond this session: a session summary (what was done, where it was left), a pattern (how something is done here), a decision, a task, a fix, a dead_end (an approach that failed and why), or a note.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in recordIn) (*mcp.CallToolResult, any, error) {
 		if in.Kind == store.KindOutcome {
@@ -171,6 +192,7 @@ func New(cfg *config.Config, cwd string, version string) *mcp.Server {
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "mark_outcome",
+		Annotations: appends("Mark a memory's outcome", true),
 		Description: "Update whether a remembered fix/decision actually worked (worked, partial, reverted, unknown). Reverted memories are ranked down.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in markIn) (*mcp.CallToolResult, any, error) {
 		summary := "outcome: " + in.Outcome
@@ -188,6 +210,7 @@ func New(cfg *config.Config, cwd string, version string) *mcp.Server {
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "insights",
+		Annotations: readOnly("Work insights"),
 		Description: "Summarize the last N days: where work happened (repos), recurring themes (tags), files that keep coming up, recurring errors (and whether a fix exists), commands that keep failing, per-agent stats.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in insightsIn) (*mcp.CallToolResult, any, error) {
 		db, err := open()
@@ -208,6 +231,7 @@ func New(cfg *config.Config, cwd string, version string) *mcp.Server {
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "recent",
+		Annotations: readOnly("Recent memories"),
 		Description: "List the latest memories (sessions, tasks, patterns, decisions...) to see what was done lately and where the last session left off.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in recentIn) (*mcp.CallToolResult, any, error) {
 		db, err := open()
@@ -227,6 +251,7 @@ func New(cfg *config.Config, cwd string, version string) *mcp.Server {
 	})
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "sessions",
+		Annotations: readOnly("List sessions"),
 		Description: "List recent and currently active sessions across all agents and terminals (Claude Code, OpenCode, Codex). Use it to find another session whose context you want to pull in.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in sessionsIn) (*mcp.CallToolResult, any, error) {
 		db, err := open()
@@ -260,6 +285,7 @@ func New(cfg *config.Config, cwd string, version string) *mcp.Server {
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "session_context",
+		Annotations: readOnly("Read a session transcript"),
 		Description: "Read the full original transcript of a past or running session (or one turn): prompts, responses, tool calls and output. Paged; extract only what is relevant to the current task.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in contextIn) (*mcp.CallToolResult, any, error) {
 		db, err := open()
@@ -276,6 +302,7 @@ func New(cfg *config.Config, cwd string, version string) *mcp.Server {
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "search_transcripts",
+		Annotations: readOnly("Search transcripts"),
 		Description: "Full-text search across all stored transcripts (every prompt, response, tool call and output, all agents). Returns matching turns; read one with session_context(turn-<id>).",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in searchIn) (*mcp.CallToolResult, any, error) {
 		db, err := open()
