@@ -125,7 +125,7 @@ quackback update           # download it, verify the checksum, replace the binar
 | `mark_outcome(id, outcome)` | Mark a memory `worked`, `partial`, or `reverted`. Reverted memories rank lower. |
 | `insights(this_repo?, days?)` | Summarize where you worked, recurring themes, hot files, recurring errors, and failing commands. |
 
-**Claude Code automatic context:** on each prompt, strongly matching past work from *other* sessions is added as context. On startup, Claude sees where you left off in the repo. Both can be turned off in config.
+**Claude Code automatic context:** on each prompt, strongly matching past work from *other* sessions is added as context. A match has to score above `min_score` *and* share at least two uncommon words with your prompt, so conversational prompts like "ok, push it" get nothing. On startup, Claude sees where you left off in the repo. Both can be turned off in config.
 
 **CLI:**
 

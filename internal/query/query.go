@@ -192,7 +192,18 @@ type Hit struct {
 	store.Event
 	T     time.Time `json:"t"`
 	Score float64   `json:"score,omitempty"`
+	// Recall only: how much of the query matched, in absolute terms. Evidence
+	// sums the rarity (IDF) weights of the matched terms; Matched counts them.
+	Evidence float64 `json:"-"`
+	Matched  int     `json:"-"`
+	// Rare counts matched query terms that are uncommon across the whole store
+	// (see RareIDF), the best sign that a hit is about the same thing.
+	Rare int `json:"-"`
 }
+
+// RareIDF is the rarity weight from which a term counts as uncommon: found in
+// at most about 1 in 20 memories (log(n/df) >= 3).
+const RareIDF = 3.0
 
 // hitCols selects a Hit; NULLs are coalesced so plain Go types can scan them.
 const hitCols = `coalesce(id,''), coalesce(ts,''), coalesce(agent,''), coalesce(repo,''),
@@ -211,7 +222,7 @@ func scanHits(rows *sql.Rows, withScore bool) ([]Hit, error) {
 		dest := []any{&h.ID, &h.TS, &h.Agent, &h.Repo, &h.Branch, &h.SessionID, &h.Kind,
 			&h.Summary, &h.Details, &h.Command, &files, &tags, &h.ErrorSig, &h.Outcome, &occ, &h.T}
 		if withScore {
-			dest = append(dest, &h.Score)
+			dest = append(dest, &h.Score, &h.Evidence, &h.Matched, &h.Rare)
 		}
 		if err := rows.Scan(dest...); err != nil {
 			return nil, err
@@ -287,6 +298,7 @@ func (db *DB) Recall(q string, o RecallOpts) ([]Hit, error) {
 	// IDF: a term found in most memories ("readme", "github") says little; a rare
 	// one ("kubernetes", "sliding") says a lot. Weights come from the same filtered set.
 	weights := make([]float64, len(terms))
+	rare := make([]bool, len(terms))
 	if len(terms) > 0 {
 		dfs := make([]string, len(terms))
 		for i := range terms {
@@ -306,11 +318,13 @@ func (db *DB) Recall(q string, o RecallOpts) ([]Hit, error) {
 		for i := range terms {
 			if n < 30 { // too few memories for document frequencies to mean anything
 				weights[i] = 1
+				rare[i] = true
 				continue
 			}
 			// Terms found nowhere get the highest weight: they still count against
 			// the query's coverage, so matching only its generic words scores low.
 			weights[i] = math.Max(math.Log((n+1)/(float64(counts[i+1])+0.5)), 0.05)
+			rare[i] = counts[i+1] > 0 && weights[i] >= RareIDF
 		}
 	}
 	// Relevance is normalized by the query's strongest terms (up to 5), so long
@@ -325,24 +339,30 @@ func (db *DB) Recall(q string, o RecallOpts) ([]Hit, error) {
 	if denom == 0 {
 		denom = 1
 	}
-	hits, matched := "0", "0"
+	hits, matched, rareMatched := "0", "0", "0"
 	var targs []any
 	if len(terms) > 0 {
 		wparts := make([]string, len(terms))
 		cparts := make([]string, len(terms))
+		rparts := make([]string, len(terms))
 		for i := range terms {
 			wparts[i] = fmt.Sprintf("(CASE WHEN regexp_matches(hay, ?) THEN %.4f ELSE 0 END)", weights[i])
 			cparts[i] = "(CASE WHEN regexp_matches(hay, ?) THEN 1 ELSE 0 END)"
+			r := 0
+			if rare[i] {
+				r = 1
+			}
+			rparts[i] = fmt.Sprintf("(CASE WHEN regexp_matches(hay, ?) THEN %d ELSE 0 END)", r)
 		}
-		hits, matched = strings.Join(wparts, " + "), strings.Join(cparts, " + ")
-		targs = append(slices.Clone(patterns), patterns...)
+		hits, matched, rareMatched = strings.Join(wparts, " + "), strings.Join(cparts, " + "), strings.Join(rparts, " + ")
+		targs = append(append(slices.Clone(patterns), patterns...), patterns...)
 	}
 
 	sqlText := fmt.Sprintf(`
 WITH base AS (
   SELECT *, %s AS hay FROM events WHERE %s
 ), scored AS (
-  SELECT *, (%s) AS hits, (%s) AS matched FROM base
+  SELECT *, (%s) AS hits, (%s) AS matched, (%s) AS rare_matched FROM base
 )
 SELECT %s,
   ( least(hits / %.4f, 1.0) * 2.0
@@ -352,11 +372,11 @@ SELECT %s,
     + CASE WHEN kind IN ('pattern', 'decision', 'fix', 'dead_end') THEN 0.3 WHEN kind IN ('task', 'session') THEN 0.2
            WHEN kind = 'error' THEN -0.3 ELSE 0 END
     + 0.5 * exp(-greatest(date_diff('second', t, ?::TIMESTAMP), 0) / 86400.0 / 30.0)
-  ) AS score
+  ) AS score, hits::DOUBLE AS evidence, matched::INTEGER AS matched, rare_matched::INTEGER AS rare
 FROM scored
 WHERE matched > 0 OR (? <> '' AND error_sig = ?)
 ORDER BY score DESC, t DESC
-LIMIT ?`, hay, where, hits, matched, hitCols, denom)
+LIMIT ?`, hay, where, hits, matched, rareMatched, hitCols, denom)
 
 	args := append(append(fargs, targs...),
 		qsig, qsig, o.CurrentRepo, o.CurrentRepo, o.Now.UTC().Format("2006-01-02 15:04:05"),
