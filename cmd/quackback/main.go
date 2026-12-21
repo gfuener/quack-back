@@ -23,6 +23,7 @@ import (
 	"github.com/gfuener/quack-back/internal/hooks"
 	"github.com/gfuener/quack-back/internal/mcpserver"
 	"github.com/gfuener/quack-back/internal/query"
+	"github.com/gfuener/quack-back/internal/semantic"
 	"github.com/gfuener/quack-back/internal/setup"
 	"github.com/gfuener/quack-back/internal/store"
 )
@@ -43,6 +44,7 @@ Find past work:
   quackback session <ref>       [--tail] [--offset N] [--max-chars N]   full transcript (sess-.., turn-.., id)
   quackback recent              [--this-repo] [--kinds a,b] [--limit N] [--json]
   quackback insights            [--this-repo] [--days N] [--json]   where you worked, themes, recurring trouble
+  quackback embed               [--quiet]   make memories searchable by meaning (needs [search] semantic = true)
   quackback sql "<SELECT ... FROM events | transcripts ...>"
 
 Record:
@@ -118,6 +120,9 @@ func run(cmd string, args []string) error {
 				}
 			}()
 		}
+		if cfg.Search.Semantic {
+			go syncEmbeddings(ctx, cfg, func(err error) { hooks.LogError(cfg, err) })
+		}
 		return mcpserver.Serve(ctx, cfg, version)
 	case "setup":
 		return cmdSetup(args)
@@ -151,6 +156,8 @@ func run(cmd string, args []string) error {
 		return cmdCompact(cfg, args)
 	case "forget":
 		return cmdForget(cfg, args)
+	case "embed":
+		return cmdEmbed(cfg, args)
 	}
 	return fmt.Errorf("unknown command %q (see quackback help)", cmd)
 }
@@ -328,8 +335,10 @@ func cmdRecall(cfg *config.Config, args []string) error {
 		return err
 	}
 	defer db.Close()
-	hits, err := db.Recall(strings.Join(pos, " "), query.RecallOpts{
+	q := strings.Join(pos, " ")
+	hits, err := db.Recall(q, query.RecallOpts{
 		Repo: *repo, CurrentRepo: cwdRepo(), Days: *days, Kinds: store.SplitList(*kinds), Limit: *limit,
+		Semantic: semanticMatches(cfg, q),
 	})
 	if err != nil {
 		return err
@@ -664,6 +673,11 @@ func cmdMaintain(cfg *config.Config, args []string) error {
 	res, err := compact.Run(cfg, time.Time{}, false)
 	if err != nil {
 		return err
+	}
+	if cfg.Search.Semantic {
+		if err := cmdEmbed(cfg, []string{"--quiet"}); err != nil && !errors.Is(err, semantic.ErrBusy) {
+			ierr = errors.Join(ierr, err)
+		}
 	}
 	if !*quiet {
 		_ = printJSON(map[string]any{"imported": counts, "compact": res})

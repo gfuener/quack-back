@@ -59,6 +59,15 @@ limit = 3
 # latest sessions, recent work / patterns / decisions, recurring unfixed errors.
 session_start = true
 
+[search]
+# Semantic search (off by default): also find memories by meaning, not just by
+# shared words ("my ad network can't verify the file" finds the app-ads.txt
+# session). Runs fully on this machine with a small embedding model, downloaded
+# once from Hugging Face into ~/.quackback/models (~130 MB). Run
+# "quackback embed" after turning it on.
+semantic = false
+model = "BAAI/bge-small-en-v1.5"   # or sentence-transformers/all-MiniLM-L6-v2 (smaller, faster)
+
 # Where each agent keeps its sessions (defaults shown).
 [sources]
 claude_projects = "~/.claude/projects"
@@ -81,6 +90,14 @@ type Inject struct {
 	SessionStart bool    `toml:"session_start"`
 }
 
+type Search struct {
+	Semantic bool   `toml:"semantic"`
+	Model    string `toml:"model"`
+}
+
+// DefaultModel is the embedding model used when search.model is empty.
+const DefaultModel = "BAAI/bge-small-en-v1.5"
+
 type Config struct {
 	Home            string   `toml:"-"`
 	RawDays         int      `toml:"raw_days"`
@@ -92,6 +109,7 @@ type Config struct {
 	RedactPatterns  []string `toml:"redact_patterns"`
 	Capture         Capture  `toml:"capture"`
 	Inject          Inject   `toml:"inject"`
+	Search          Search   `toml:"search"`
 	Sources         Sources  `toml:"sources"`
 }
 
@@ -131,11 +149,14 @@ func Defaults(home string) *Config {
 		MaxDetailsChars: 4000,
 		Capture:         Capture{Transcripts: true, MaxToolOutputChars: 8000, Commits: true, BashErrors: true, Sessions: true},
 		Inject:          Inject{Enabled: true, MinScore: 2.1, Limit: 3, SessionStart: true},
+		Search:          Search{Model: DefaultModel},
 	}
 }
 
 func (c *Config) EventsDir() string      { return filepath.Join(c.Home, "events") }
 func (c *Config) ArchiveDir() string     { return filepath.Join(c.Home, "archive") }
+func (c *Config) ModelsDir() string      { return filepath.Join(c.Home, "models") }
+func (c *Config) EmbeddingsDir() string  { return filepath.Join(c.Home, "embeddings") }
 func (c *Config) TranscriptsDir() string { return filepath.Join(c.Home, "transcripts") }
 func (c *Config) Path() string           { return filepath.Join(c.Home, "config.toml") }
 
