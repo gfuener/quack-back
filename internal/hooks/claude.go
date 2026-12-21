@@ -229,8 +229,7 @@ func contextJSON(event, ctx string) string {
 }
 
 func onPrompt(cfg *config.Config, p *Payload) (string, error) {
-	prompt := strings.TrimSpace(p.Prompt)
-	if !cfg.Inject.Enabled || len(prompt) < 20 || strings.HasPrefix(prompt, "/") {
+	if !cfg.Inject.Enabled {
 		return "", nil
 	}
 	db, err := query.Open(cfg)
@@ -239,33 +238,53 @@ func onPrompt(cfg *config.Config, p *Payload) (string, error) {
 	}
 	defer db.Close()
 	repo, _ := gitinfo.Detect(p.Cwd)
+	strong, err := PromptContext(cfg, db, p.Prompt, p.SessionID, repo)
+	if err != nil || len(strong) == 0 {
+		return "", err
+	}
+	ctx := "quackback: past work that may be relevant to this prompt, from earlier sessions (any agent). " +
+		"It may be stale; verify before relying on it. To read the full original context of one, call the " +
+		"quackback session_context tool with its id; recall / search_transcripts find more.\n\n" + format.Hits(strong, 200)
+	return contextJSON("UserPromptSubmit", ctx), nil
+}
+
+// minRareTerms is how many uncommon words (query.RareIDF) a memory must share
+// with a prompt before it is suggested. Measured on 259 real prompts with
+// TestReplayPrompts: suggestions dropped from 32 prompts, mostly conversational
+// false positives ("sure you can set that up"), to 8.
+const minRareTerms = 2
+
+// PromptContext picks the past work worth adding to a prompt: none unless the
+// match is strong. sessionID is the prompt's own session (never suggested).
+func PromptContext(cfg *config.Config, db *query.DB, prompt, sessionID, repo string) ([]query.Hit, error) {
+	prompt = strings.TrimSpace(prompt)
+	if len(prompt) < 20 || strings.HasPrefix(prompt, "/") {
+		return nil, nil
+	}
 	hits, err := db.Recall(prompt, query.RecallOpts{
 		CurrentRepo:  repo,
 		Limit:        cfg.Inject.Limit * 3,
 		ExcludeKinds: []string{store.KindError},
 	})
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	var strong []query.Hit
 	for _, h := range hits {
-		if h.SessionID == p.SessionID && p.SessionID != "" {
+		if h.SessionID == sessionID && sessionID != "" {
 			continue // already in this session's context
 		}
-		if h.Score >= cfg.Inject.MinScore && h.Outcome != "reverted" {
+		// A high score alone isn't enough: short prompts are "fully covered" by any
+		// memory sharing their few everyday words. Require at least two words that
+		// are uncommon across the whole store.
+		if h.Score >= cfg.Inject.MinScore && h.Rare >= minRareTerms && h.Outcome != "reverted" {
 			strong = append(strong, h)
 		}
 		if len(strong) >= cfg.Inject.Limit {
 			break
 		}
 	}
-	if len(strong) == 0 {
-		return "", nil
-	}
-	ctx := "quackback: past work that may be relevant to this prompt, from earlier sessions (any agent). " +
-		"It may be stale; verify before relying on it. To read the full original context of one, call the " +
-		"quackback session_context tool with its id; recall / search_transcripts find more.\n\n" + format.Hits(strong, 200)
-	return contextJSON("UserPromptSubmit", ctx), nil
+	return strong, nil
 }
 
 func onSessionStart(cfg *config.Config, p *Payload) (string, error) {

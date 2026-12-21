@@ -2,6 +2,7 @@ package hooks
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -123,5 +124,37 @@ func TestSessionSummaryAndInjection(t *testing.T) {
 	if out := run(t, cfg, map[string]any{"hook_event_name": "UserPromptSubmit", "cwd": cwd,
 		"prompt": "the csv exporter mangles unicode characters again"}); out != "" {
 		t.Fatal("injection should respect inject.enabled = false")
+	}
+}
+
+// TestNoSuggestionsForConversationalPrompts reproduces the real failure: a
+// short conversational prompt ("sure you can set that up") whose few words
+// each appear in ~10% of memories. One memory containing both used to count as
+// a full match and get suggested. Now a match must share at least two words
+// that are uncommon across the store, which a specific prompt still does.
+func TestNoSuggestionsForConversationalPrompts(t *testing.T) {
+	cfg := isolated(t)
+	cwd := t.TempDir()
+	topics := []string{"billing", "search", "onboarding", "metrics", "emails", "exports", "imports", "caching", "alerts", "reports"}
+	add := func(kind, summary string) {
+		if _, err := store.Append(cfg, store.Input{Kind: kind, Cwd: cwd, SessionID: "old", Summary: summary}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 0; i < 60; i++ { // enough memories for word rarity to apply
+		extra := map[int]string{0: " sure", 1: " set"}[i%10]
+		add(store.KindTask, fmt.Sprintf("worked on %s%s", topics[i%len(topics)], extra))
+	}
+	add(store.KindTask, "sure, set the alert thresholds lower")
+	add(store.KindFix, "Stripe webhook retries created duplicate charges; fixed with an idempotency key")
+
+	ask := func(prompt string) string {
+		return run(t, cfg, map[string]any{"hook_event_name": "UserPromptSubmit", "cwd": cwd, "session_id": "new", "prompt": prompt})
+	}
+	if out := ask("sure you can set that up"); out != "" {
+		t.Fatalf("conversational prompt got suggestions:\n%s", out)
+	}
+	if out := ask("customers see duplicate charges again after stripe webhook retries"); !strings.Contains(out, "idempotency key") {
+		t.Fatalf("specific prompt should get the fix, got:\n%s", out)
 	}
 }

@@ -48,3 +48,14 @@ macOS runners are often unavailable for this repo, so releases are finished on a
 `install.sh` only sees published releases, so nobody gets a release that's missing a platform.
 CI runs the tests on Linux for every push; to run them on macOS too, start the `ci`
 workflow by hand (Actions → ci → Run workflow).
+
+## Tuning automatic suggestions
+
+`internal/hooks/replay_test.go` replays the prompts in your own store through the suggestion logic (read-only) and writes what each would get:
+
+```sh
+QUACKBACK_REPLAY=/tmp/replay.tsv go test ./internal/hooks -run TestReplayPrompts -v
+```
+
+Use it to measure any change to `Recall` scoring or `PromptContext` before and after. It reads your real transcripts, so don't commit its output.
+
