@@ -50,6 +50,9 @@ func Hits(hits []query.Hit, detailChars int) string {
 		if h.Score != 0 {
 			fmt.Fprintf(&b, " · score %.2f", h.Score)
 		}
+		if h.Similarity != 0 {
+			fmt.Fprintf(&b, " · similarity %.2f", h.Similarity)
+		}
 		fmt.Fprintf(&b, "\n  %s\n", oneLine(h.Summary))
 		if h.Command != "" {
 			fmt.Fprintf(&b, "  $ %s\n", oneLine(text.Trim(h.Command, 200)))

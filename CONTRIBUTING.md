@@ -1,10 +1,10 @@
 # Contributing
 
-Thanks for helping! quackback is a small Go program. Please keep it that way: no daemons, no network calls (`quackback update` is the one exception, and only runs when asked), and plain files on disk.
+Thanks for helping! quackback is a small Go program. Please keep it that way: no daemons, no network calls (the exceptions run only when asked: `quackback update`, and the one-time embedding model download for semantic search), and plain files on disk.
 
 ## Dev setup
 
-You need Go 1.25 or later and a C compiler, because DuckDB is linked through cgo. On macOS, Xcode Command Line Tools is enough.
+You need Go 1.26.1 or later and a C compiler, because DuckDB is linked through cgo. On macOS, Xcode Command Line Tools is enough.
 
 ```sh
 make test     # go vet + go test ./...

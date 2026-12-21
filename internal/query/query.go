@@ -199,6 +199,9 @@ type Hit struct {
 	// Rare counts matched query terms that are uncommon across the whole store
 	// (see RareIDF), the best sign that a hit is about the same thing.
 	Rare int `json:"-"`
+	// Similarity is the semantic (embedding) similarity to the query, when
+	// semantic search is on and this memory was among the closest.
+	Similarity float64 `json:"similarity,omitempty"`
 }
 
 // RareIDF is the rarity weight from which a term counts as uncommon: found in
@@ -222,7 +225,7 @@ func scanHits(rows *sql.Rows, withScore bool) ([]Hit, error) {
 		dest := []any{&h.ID, &h.TS, &h.Agent, &h.Repo, &h.Branch, &h.SessionID, &h.Kind,
 			&h.Summary, &h.Details, &h.Command, &files, &tags, &h.ErrorSig, &h.Outcome, &occ, &h.T}
 		if withScore {
-			dest = append(dest, &h.Score, &h.Evidence, &h.Matched, &h.Rare)
+			dest = append(dest, &h.Score, &h.Evidence, &h.Matched, &h.Rare, &h.Similarity)
 		}
 		if err := rows.Scan(dest...); err != nil {
 			return nil, err
@@ -245,6 +248,10 @@ type RecallOpts struct {
 	Kinds        []string // only these kinds
 	ExcludeKinds []string
 	Now          time.Time
+	// Semantic: memory id -> embedding similarity, from semantic search. These
+	// memories are always candidates, and the final order fuses the keyword
+	// and semantic rankings. Score stays the keyword score.
+	Semantic map[string]float64
 }
 
 // Recall finds past events relevant to free text (a question, a task, or an error message).
@@ -256,7 +263,7 @@ type RecallOpts struct {
 func (db *DB) Recall(q string, o RecallOpts) ([]Hit, error) {
 	terms := text.Terms(q, 16)
 	_, qsig := text.ErrorSignature(q)
-	if len(terms) == 0 && qsig == "" {
+	if len(terms) == 0 && qsig == "" && len(o.Semantic) == 0 {
 		return nil, nil
 	}
 	if o.Limit <= 0 {
@@ -358,9 +365,17 @@ func (db *DB) Recall(q string, o RecallOpts) ([]Hit, error) {
 		targs = append(append(slices.Clone(patterns), patterns...), patterns...)
 	}
 
+	sem := "SELECT NULL::VARCHAR AS sid, 0.0::DOUBLE AS sim WHERE false"
+	if len(o.Semantic) > 0 {
+		vals := make([]string, 0, len(o.Semantic))
+		for id, v := range o.Semantic {
+			vals = append(vals, fmt.Sprintf("(%s, %f)", Lit(id), v))
+		}
+		sem = "SELECT * FROM (VALUES " + strings.Join(vals, ", ") + ") AS t(sid, sim)"
+	}
 	sqlText := fmt.Sprintf(`
-WITH base AS (
-  SELECT *, %s AS hay FROM events WHERE %s
+WITH sem AS (%s), base AS (
+  SELECT e.*, coalesce(sem.sim, 0.0) AS sim, %s AS hay FROM events e LEFT JOIN sem ON sem.sid = e.id WHERE %s
 ), scored AS (
   SELECT *, (%s) AS hits, (%s) AS matched, (%s) AS rare_matched FROM base
 )
@@ -372,15 +387,15 @@ SELECT %s,
     + CASE WHEN kind IN ('pattern', 'decision', 'fix', 'dead_end') THEN 0.3 WHEN kind IN ('task', 'session') THEN 0.2
            WHEN kind = 'error' THEN -0.3 ELSE 0 END
     + 0.5 * exp(-greatest(date_diff('second', t, ?::TIMESTAMP), 0) / 86400.0 / 30.0)
-  ) AS score, hits::DOUBLE AS evidence, matched::INTEGER AS matched, rare_matched::INTEGER AS rare
+  ) AS score, hits::DOUBLE AS evidence, matched::INTEGER AS matched, rare_matched::INTEGER AS rare, sim
 FROM scored
-WHERE matched > 0 OR (? <> '' AND error_sig = ?)
-ORDER BY score DESC, t DESC
-LIMIT ?`, hay, where, hits, matched, rareMatched, hitCols, denom)
+WHERE matched > 0 OR (? <> '' AND error_sig = ?) OR sim > 0
+ORDER BY (sim > 0) DESC, score DESC, t DESC
+LIMIT ?`, sem, hay, where, hits, matched, rareMatched, hitCols, denom)
 
 	args := append(append(fargs, targs...),
 		qsig, qsig, o.CurrentRepo, o.CurrentRepo, o.Now.UTC().Format("2006-01-02 15:04:05"),
-		qsig, qsig, o.Limit*4)
+		qsig, qsig, o.Limit*4+len(o.Semantic))
 	rows, err := db.Query(sqlText, args...)
 	if err != nil {
 		return nil, err
@@ -388,6 +403,9 @@ LIMIT ?`, hay, where, hits, matched, rareMatched, hitCols, denom)
 	all, err := scanHits(rows, true)
 	if err != nil {
 		return nil, err
+	}
+	if len(o.Semantic) > 0 {
+		all = fuse(all)
 	}
 	// Collapse repeats of the same error so one noisy failure can't fill the results.
 	var out []Hit
@@ -406,6 +424,50 @@ LIMIT ?`, hay, where, hits, matched, rareMatched, hitCols, denom)
 		}
 	}
 	return out, nil
+}
+
+// fuse orders hits by reciprocal rank fusion of the keyword ranking (Score,
+// for hits that matched words or an error signature) and the semantic ranking
+// (Similarity). Neither scale has to be calibrated against the other.
+func fuse(hits []Hit) []Hit {
+	const k = 60.0
+	fused := make(map[string]float64, len(hits))
+	byScore := slices.Clone(hits)
+	slices.SortStableFunc(byScore, func(a, b Hit) int { return cmpDesc(a.Score, b.Score) })
+	r := 0
+	for _, h := range byScore {
+		if h.Matched > 0 || h.Evidence > 0 || h.ErrorSig != "" && h.Score >= 3 {
+			r++
+			fused[h.ID] += 1 / (k + float64(r))
+		}
+	}
+	bySim := slices.Clone(hits)
+	slices.SortStableFunc(bySim, func(a, b Hit) int { return cmpDesc(a.Similarity, b.Similarity) })
+	r = 0
+	for _, h := range bySim {
+		if h.Similarity > 0 {
+			r++
+			fused[h.ID] += 1 / (k + float64(r))
+		}
+	}
+	out := slices.Clone(hits)
+	slices.SortStableFunc(out, func(a, b Hit) int {
+		if c := cmpDesc(fused[a.ID], fused[b.ID]); c != 0 {
+			return c
+		}
+		return cmpDesc(a.Score, b.Score)
+	})
+	return out
+}
+
+func cmpDesc(a, b float64) int {
+	switch {
+	case a > b:
+		return -1
+	case a < b:
+		return 1
+	}
+	return 0
 }
 
 // Recent lists the latest notable events (raw errors excluded unless kinds asks for them).

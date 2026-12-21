@@ -17,6 +17,7 @@ import (
 	"github.com/gfuener/quack-back/internal/format"
 	"github.com/gfuener/quack-back/internal/gitinfo"
 	"github.com/gfuener/quack-back/internal/query"
+	"github.com/gfuener/quack-back/internal/semantic"
 	"github.com/gfuener/quack-back/internal/store"
 )
 
@@ -141,6 +142,11 @@ func New(cfg *config.Config, cwd string, version string) *mcp.Server {
 		return query.Open(cfg)
 	}
 
+	var eng *semantic.Engine // one per server: the model is loaded on first use and kept
+	if cfg.Search.Semantic {
+		eng = semantic.New(cfg)
+	}
+
 	s := mcp.NewServer(&mcp.Implementation{Name: "quackback", Version: version},
 		&mcp.ServerOptions{Instructions: Instructions})
 
@@ -158,8 +164,13 @@ func New(cfg *config.Config, cwd string, version string) *mcp.Server {
 		if in.ThisRepo {
 			repo = currentRepo()
 		}
+		var sem map[string]float64
+		if eng != nil {
+			sem, _ = eng.Search(ctx, in.Query, semantic.Candidates) // on failure, keywords only
+		}
 		hits, err := db.Recall(in.Query, query.RecallOpts{
 			Repo: repo, CurrentRepo: currentRepo(), Days: in.Days, Kinds: in.Kinds, Limit: in.Limit,
+			Semantic: sem,
 		})
 		if err != nil {
 			return nil, nil, err

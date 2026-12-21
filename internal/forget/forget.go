@@ -39,7 +39,8 @@ type Result struct {
 	Events      int      `json:"events"`             // memory rows removed or changed
 	Transcripts int      `json:"transcript_records"` // transcript rows removed or changed
 	StateFiles  int      `json:"state_files"`
-	Files       []string `json:"files,omitempty"` // files rewritten or removed
+	Embeddings  int      `json:"embeddings,omitempty"` // semantic search vectors removed
+	Files       []string `json:"files,omitempty"`      // files rewritten or removed
 }
 
 func (r *Result) Total() int { return r.Events + r.Transcripts + r.StateFiles }
@@ -91,6 +92,18 @@ func Sessions(cfg *config.Config, ids []string, dryRun bool) (*Result, error) {
 	res, err := apply(cfg, ch, dryRun)
 	if err != nil {
 		return nil, err
+	}
+	// Semantic search vectors of these sessions' memories.
+	vecs, _ := filepath.Glob(filepath.Join(cfg.EmbeddingsDir(), "*", "*.jsonl"))
+	for _, f := range vecs {
+		n, err := rewriteFile(f, true, ch, dryRun)
+		if err != nil {
+			return nil, err
+		}
+		if n > 0 {
+			res.Embeddings += n
+			res.Files = append(res.Files, f)
+		}
 	}
 	// Import state holds prompts and replies too.
 	for _, id := range ids {

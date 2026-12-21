@@ -71,7 +71,7 @@ None of them let you search across sessions, repos or agents, or let one agent u
 # macOS / Linux
 curl -fsSL https://raw.githubusercontent.com/gfuener/quack-back/main/install.sh | sh
 
-# or from source (Go 1.25+ and a C compiler; DuckDB is linked via cgo)
+# or from source (Go 1.26.1+ and a C compiler; DuckDB is linked via cgo)
 go install github.com/gfuener/quack-back/cmd/quackback@latest
 ```
 
@@ -149,7 +149,9 @@ pbpaste | quackback forget --stdin          # replace a leaked string everywhere
 ├── events/YYYY-MM-DD/<session>.jsonl                # memory index
 ├── archive/{transcripts,events}-YYYY-MM.parquet     # compacted
 ├── state/                                           # per-session sync cursors
-└── forgotten/                                       # sessions removed with `quackback forget`
+├── forgotten/                                       # sessions removed with `quackback forget`
+├── embeddings/<model>/vectors.jsonl                 # semantic search vectors (if turned on)
+└── models/                                          # the embedding model (if turned on)
 ```
 
 Defaults: compaction after 30 days, transcripts kept **180 days**, and memories kept **365 days**. Everything is configurable in `config.toml`. Measured on real use, 198 MB of native Claude Code transcripts became **8.4 MB** in quack-back. Most of the native size is API request blobs and file snapshots, not conversation.
@@ -158,7 +160,7 @@ Defaults: compaction after 30 days, transcripts kept **180 days**, and memories 
 
 quack-back stores **full transcripts**, including your prompts, the agent's responses, commands, and tool output such as file contents the agent read. Know that before you turn it on.
 
-- **Local only.** quack-back makes no network calls, except `quackback update` when you run it, which talks to GitHub to fetch a release. There are no background update checks. Files are `0600` in a `0700` directory.
+- **Local only.** quack-back makes no network calls, with two exceptions that only happen when you choose them: `quackback update` fetches a release from GitHub, and turning on semantic search downloads its model from Hugging Face once. There are no background update checks, and your data is never sent anywhere: embeddings are computed on your machine. Files are `0600` in a `0700` directory.
 - **Redacted before writing.** It removes API keys (AWS, GitHub, OpenAI/Anthropic, Slack, Google), bearer tokens, JWTs, private keys, URL credentials, and `*_TOKEN=` / `*_PASSWORD=`-style values. Add your own patterns with `redact_patterns`. Redaction is pattern-based, so it **will** miss secrets that match no pattern.
 - **Capped.** Each tool call and its output is truncated to `max_tool_output_chars` (default 8,000).
 - **Read-only sources.** quack-back opens OpenCode's database read-only and reads only its session tables (`session`, `message`, `part` on 1.x; `session_v2`, `session_message`, `session_part` on 2.x). It never queries the account, credential or `env_secret` tables in the same file.
@@ -173,7 +175,7 @@ Honest notes on where it falls short today:
 - **Capture depends on each agent's storage format.** These formats are undocumented and change. Claude Code and OpenCode readers are tested against current versions: OpenCode **1.x and 2.x** are both supported, including the 1.x → 2.x database migration (already-captured sessions continue without duplicates). **Codex support is experimental**: it follows the rollout file format but has seen little real data.
 - **Capture timing differs.** Claude Code is captured live, OpenCode after each step and response (plugin), and Codex only when imported (on MCP server start, on daily upkeep, or with `quackback import codex`).
 - **Agents decide when to use it.** MCP tools and slash commands are available, but an agent may not call `recall` unprompted. Claude Code's automatic context helps. Elsewhere, use the slash commands.
-- **Search is lexical**, by keywords and error signatures, with no embeddings. "Auth" won't match "login" unless both words appear. Semantic search is on the roadmap.
+- **Search is lexical by default**, by keywords and error signatures. "Auth" won't match "login" unless both words appear. Optional semantic search (below) fixes that for `recall`, but it's new, it uses a young one-person library ([rembed](https://github.com/rostamlabs/rembed)), and automatic suggestions don't use it yet.
 - **Old memories can mislead.** Results show their age and outcome, and the agent is told to verify them, but stale context is a real risk.
 - **Sub-agent sessions are skipped** for now (Claude Code sidechains, OpenCode child sessions).
 - **Scale.** Queries scan files directly. That is instant at personal scale (tested with ~8k transcript records at ~80 ms per hook) but will slow down with very large histories. A compacted DuckDB snapshot is the planned fix.
@@ -201,9 +203,27 @@ min_score = 2.1
 session_start = true
 ```
 
+### Semantic search (optional)
+
+Keyword search can't find "the app-ads.txt problem" when you ask about "my ad network can't verify the file on my website". Semantic search can: it compares meaning, not words.
+
+```toml
+[search]
+semantic = true
+model = "BAAI/bge-small-en-v1.5"   # or sentence-transformers/all-MiniLM-L6-v2 (smaller, faster)
+```
+
+Then run `quackback embed` once. The model (~130 MB) is downloaded from Hugging Face into `~/.quackback/models` the first time; after that everything runs on your machine, in pure Go ([rembed](https://github.com/rostamlabs/rembed)), with nothing sent anywhere.
+
+- `recall` (the MCP tool, `/recall` and the CLI) then combines keyword and semantic rankings: exact names and error messages still match by keyword, paraphrases match by meaning.
+- New memories are embedded in the background by the MCP server, and by `quackback maintain`.
+- Measured on a MacBook (Apple Silicon), 566 memories: first embedding 32 s, then about 55 ms per new memory; a CLI `recall` takes about 0.4 s (0.3 s is loading the model, which the MCP server does only once); vectors take about 2 MB.
+- Automatic suggestions on prompts don't use it yet: they keep the stricter keyword rule until semantic matching is measured on real prompts.
+
 ## Roadmap
 
-- [ ] Optional semantic search (DuckDB `vss`)
+- [x] Optional semantic search, fully local
+- [ ] Use semantic similarity for automatic suggestions (measured with the replay tool first)
 - [ ] Compacted read-only DuckDB snapshot for large histories
 - [ ] Sub-agent transcripts
 - [ ] Codex `notify` hook for live capture
